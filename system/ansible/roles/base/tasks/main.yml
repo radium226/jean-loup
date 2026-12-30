@@ -1,0 +1,24 @@
+- name: Set the hostname, the locale and the keymap
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { dest: /etc/hostname, content: "{{ base_hostname }}" }
+    - { dest: /etc/locale.conf, content: "LANG={{ base_locale }}" }
+    - { dest: /etc/vconsole.conf, content: "KEYMAP={{ base_keymap }}" }
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Set the timezone
+  ansible.builtin.file:
+    path: /etc/localtime
+    src: "../usr/share/zoneinfo/{{ base_timezone }}"
+    state: link
+
+- name: Set the root password
+  ansible.builtin.user:
+    name: root
+    password: "{{ base_root_password | password_hash('sha512') }}"

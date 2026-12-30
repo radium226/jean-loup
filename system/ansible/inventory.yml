@@ -1,0 +1,7 @@
+all:
+  hosts:
+    rootfs:
+      ansible_connection: community.general.chroot
+      # Given by the build task
+      ansible_host: "{{ rootfs_folder_path }}"
+      ansible_chroot_exe: arch-chroot

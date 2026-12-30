@@ -1,0 +1,8 @@
+- name: Customize the root filesystem installed by pacstrap
+  hosts: rootfs
+  gather_facts: false
+  roles:
+    - base
+    - watchdog
+    - data
+    - initramfs

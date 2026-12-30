@@ -16,9 +16,11 @@ The login is `root` with `root` as the password: this has to change before there
 
 ## Requirements
 
-`build` and `clean` use `sudo`. On Arch Linux, the following packages are needed:
+Ansible and jq are installed by mise, with the versions of [`mise.toml`](./mise.toml).
 
-`arch-install-scripts` `dosfstools` `e2fsprogs` `jq` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
+The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch Linux, the following packages are needed:
+
+`arch-install-scripts` `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
 
 ## Boot
 
@@ -26,11 +28,20 @@ The login is `root` with `root` as the password: this has to change before there
 2. **EFI Boot Guard** boots the slot (A or B) whose configuration has the highest revision. It has no watchdog driver for ARM, so its own timeout has to be 0
 3. **systemd** takes over the watchdog, first in the initramfs and then in the system. It can't be stopped anymore (`nowayout`), so the machine is also reset if systemd itself crashes
 
+## Customization
+
+`pacstrap` installs the packages, then Ansible customizes the result through a chroot, with one role per topic:
+
+* `base`: hostname, locale, timezone and root password
+* `watchdog`: what makes systemd take over the watchdog
+* `data`: what is kept in `/data`
+* `initramfs`: always the last one, because it contains files of the other roles
+
 ## Files
 
 * [`partitions.sfdisk`](./partitions.sfdisk): the partitions of the image
 * [`packages.txt`](./packages.txt): the packages of the system
-* [`files`](./files/): the files added to the system
+* [`ansible`](./ansible/): the playbook which customizes the system once its packages are installed
 * [`scripts`](./scripts/): what runs in the ARM chroot, to compile the bootloaders
 
 The system is mounted read-only with an overlay in memory, so only what is written in `/data` is kept after a reboot:

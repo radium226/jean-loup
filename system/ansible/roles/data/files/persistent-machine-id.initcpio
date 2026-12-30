@@ -2,7 +2,6 @@
 
 build()
 {
-    add_file "/etc/systemd/system.conf.d/watchdog.conf"
     add_binary "/usr/local/lib/jean-loup/persistent-machine-id"
     map add_binary "mkdir" "mv" "sync"
     add_systemd_unit "persistent-machine-id.service"
@@ -11,5 +10,5 @@ build()
 
 help()
 {
-    echo "Uses the machine ID stored in /data, and starts the watchdog in the initramfs."
+    echo "Uses the machine ID stored in /data."
 }

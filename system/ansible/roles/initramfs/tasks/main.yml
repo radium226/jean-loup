@@ -1,0 +1,21 @@
+- name: Create the folder
+  ansible.builtin.file:
+    path: /etc/mkinitcpio.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure the initramfs
+  ansible.builtin.copy:
+    src: mkinitcpio.conf
+    dest: /etc/mkinitcpio.conf.d/jean-loup.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# Always, because it contains files of the other roles
+- name: Generate the initramfs
+  ansible.builtin.command:
+    cmd: mkinitcpio -P
+  changed_when: true

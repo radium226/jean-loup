@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+
+build()
+{
+    add_module "sbsa_gwdt"
+    add_file "/etc/systemd/system.conf.d/watchdog.conf"
+}
+
+help()
+{
+    echo "Makes systemd take over the watchdog as soon as the initramfs."
+}

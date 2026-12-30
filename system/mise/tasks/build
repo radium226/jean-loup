@@ -28,12 +28,15 @@ main()
         [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
         mkdir -p "${BUILD_FOLDER_PATH}"
         # Every mount is private to this namespace: they all vanish with it, even if the build is interrupted
-        exec sudo unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
+        # sudo resets PATH, but the tools installed by mise are needed
+        exec sudo env "PATH=${PATH}" unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
             "${BASH_SOURCE[0]}" --inside-namespace
     fi
 
     exec 9>"${BUILD_FOLDER_PATH}/.lock"
     flock --nonblock 9 || die "Another build is running! "
+
+    log "Using $( command -v ansible-playbook ) and $( command -v jq )"
 
     setup_pacman
     build_bootloader "u-boot" \
@@ -128,18 +131,12 @@ build_rootfs()
     rm -rf --one-file-system "${rootfs_folder_path}"
     mkdir -p "${rootfs_folder_path}"
 
-    # Before the packages, because the initramfs is generated when the kernel is installed
-    cp -r --no-preserve="ownership" "./files/." "${rootfs_folder_path}/"
     install_packages "${rootfs_folder_path}" "./packages.txt"
 
-    # These ones belong to packages
-    cp "./fstab" "${rootfs_folder_path}/etc/fstab"
-    echo "uninitialized" >"${rootfs_folder_path}/etc/machine-id"
-    ln -sf "../usr/share/zoneinfo/Europe/Paris" "${rootfs_folder_path}/etc/localtime"
-    mkdir -p "${rootfs_folder_path}/data" "${rootfs_folder_path}/var/log/journal"
-
-    # There is neither network nor SSH, so this is only for the console
-    echo "root:root" | arch-chroot "${rootfs_folder_path}" chpasswd
+    log "Customizing the root filesystem... "
+    ANSIBLE_CONFIG="./ansible/ansible.cfg" ANSIBLE_HOME="${BUILD_FOLDER_PATH}/ansible" \
+        ansible-playbook --extra-vars "rootfs_folder_path=${rootfs_folder_path}" "./ansible/playbook.yml"
+    rm -rf "${rootfs_folder_path}/root/.ansible"
 
     # The kernel and its initramfs are on the config partitions
     declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
