@@ -1,5 +1,17 @@
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
+
+from radium226.jean_loup.system_builder.slots import Slot
+
+
+class Step(StrEnum):
+    """The steps of the build, which can run in parallel."""
+
+    U_BOOT = "u-boot"
+    EFIBOOTGUARD = "efibootguard"
+    ROOTFS = "rootfs"
+    IMAGE = "image"
 
 
 @dataclass(frozen=True)
@@ -8,9 +20,44 @@ class BuildFolder:
 
     path: Path
 
+    def lock_file_path(self, step: Step) -> Path:
+        """Protects the outputs of a step."""
+        return self.path / "locks" / step
+
+    def empty_cache_folder_path(self, step: Step) -> Path:
+        """Replaces the cache of downloads when it must not be used."""
+        return self.path / "no-cache" / step
+
+    # U-Boot
+
+    @property
+    def u_boot_folder_path(self) -> Path:
+        return self.path / "bootloaders/u-boot"
+
     @property
     def u_boot_file_path(self) -> Path:
-        return self.path / "bootloaders/u-boot/output/u-boot.bin"
+        return self.u_boot_folder_path / "output/u-boot.bin"
+
+    # EFI Boot Guard
+
+    @property
+    def efibootguard_folder_path(self) -> Path:
+        return self.path / "bootloaders/efibootguard"
+
+    @property
+    def efibootguard_file_path(self) -> Path:
+        return self.efibootguard_folder_path / "output/bootaa64.efi"
+
+    @property
+    def bg_setenv_file_path(self) -> Path:
+        """Changes the configuration of EFI Boot Guard, from the system."""
+        return self.efibootguard_folder_path / "output/bg_setenv"
+
+    def slot_config_folder_path(self, slot: Slot) -> Path:
+        """What EFI Boot Guard needs to boot the slot."""
+        return self.efibootguard_folder_path / "output" / slot.config_partition_name
+
+    # Image
 
     @property
     def image_file_path(self) -> Path:

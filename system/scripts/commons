@@ -9,10 +9,6 @@ cd "${SYSTEM_FOLDER_PATH}"
 
 declare BUILD_FOLDER_PATH="${SYSTEM_FOLDER_PATH}/build"
 
-# The compilers of the bootloaders run on the host, not in an emulated system
-# shellcheck disable=SC2034
-declare CROSS_COMPILE="aarch64-linux-gnu-"
-
 # See https://archlinuxarm.org/about/package-signing
 declare ARCH_LINUX_ARM_KEY="68B3537F39A313B3E574D06777193F152BDBE6A6"
 
@@ -160,35 +156,6 @@ umount_api_filesystems()
     for path in "tmp" "run" "dev" "sys" "proc"; do
         umount --lazy "${rootfs_folder_path}/${path}" # With everything which is mounted inside
     done
-}
-
-# Download an archive (unless it's in the cache), check it, and extract it
-fetch_source()
-{
-    declare name="${1}" url="${2}" sha256="${3}" folder_path="${4}"
-
-    declare archive_file_path="${CACHE_FOLDER_PATH}/${name}-${sha256::12}.tar.gz"
-    if ! is_valid_archive "${archive_file_path}" "${sha256}"; then
-        log "Downloading ${name}... "
-        # Without any lock: each download has its own file, and mv is atomic
-        declare part_file_path
-        part_file_path="$( mktemp "${archive_file_path}.XXXXXX" )"
-        if ! curl -fsSL --retry 3 -o "${part_file_path}" "${url}" || ! is_valid_archive "${part_file_path}" "${sha256}"; then
-            rm -f "${part_file_path}"
-            die "Unable to download ${url}, or its checksum is wrong! "
-        fi
-        chmod 644 "${part_file_path}"
-        mv -f "${part_file_path}" "${archive_file_path}"
-    fi
-
-    mkdir -p "${folder_path}"
-    tar -xzf "${archive_file_path}" --strip-components=1 -C "${folder_path}"
-}
-
-is_valid_archive()
-{
-    declare file_path="${1}" sha256="${2}"
-    [[ -f "${file_path}" ]] && sha256sum --check --status <<<"${sha256}  ${file_path}"
 }
 
 log()

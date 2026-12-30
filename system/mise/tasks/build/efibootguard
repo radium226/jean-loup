@@ -1,115 +1,12 @@
 #!/usr/bin/env bash
 #MISE description="Cross-compile EFI Boot Guard, and configure the slots"
-#MISE sources=["mise/tasks/build/efibootguard", "scripts/commons"]
+#MISE sources=[
+#MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/bootloaders/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/bootloaders/efibootguard/*",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 #MISE outputs=["build/bootloaders/efibootguard/output/bootaa64.efi{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
-# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 
-set -euEo pipefail
-
-# shellcheck source=SCRIPTDIR/../../../scripts/commons
-source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
-
-declare VERSION="0.22"
-declare SHA256="6c68c541311dcc8c2be0042f7887acc2a24d2ac68a88d426380fdbda9f476ae8"
-
-# The gnu-efi package of Arch Linux is only for x86, so it has to be compiled too
-declare GNU_EFI_VERSION="4.0.4"
-declare GNU_EFI_SHA256="40b61e842a4efcbf80f3e53b2f220c044e8cfe46eb4dd6396c83b751240b1c0d"
-
-declare FOLDER_PATH="${BUILD_FOLDER_PATH}/bootloaders/efibootguard"
-declare SYSROOT_FOLDER_PATH="${FOLDER_PATH}/sysroot"
-
-main()
-{
-    setup_cache "efibootguard"
-    lock_output "exclusive" "efibootguard"
-
-    log "Building EFI Boot Guard... "
-    rm -rf "${FOLDER_PATH}"
-    mkdir -p "${FOLDER_PATH}/output"
-    fetch_source "gnu-efi" "https://github.com/ncroxon/gnu-efi/archive/refs/tags/${GNU_EFI_VERSION}.tar.gz" "${GNU_EFI_SHA256}" "${FOLDER_PATH}/gnu-efi"
-    fetch_source "efibootguard" "https://github.com/siemens/efibootguard/archive/refs/tags/v${VERSION}.tar.gz" "${SHA256}" "${FOLDER_PATH}/source"
-
-    build_gnu_efi
-    ( cd "${FOLDER_PATH}/source" && autoreconf -fi )
-    ! grep -q "^ *AX_" "${FOLDER_PATH}/source/configure" || die "autoconf-archive is not installed! "
-    build_bootloader
-    build_bg_setenv "host"
-    build_bg_setenv "arm" --host="${CROSS_COMPILE%-}"
-    cp "${FOLDER_PATH}/build-tools-arm/bg_setenv" "${FOLDER_PATH}/output/bg_setenv"
-
-    configure_slot "a" 2 # The highest revision is the one which boots
-    configure_slot "b" 1
-}
-
-build_gnu_efi()
-{
-    declare -a make_args=("ARCH=aarch64" "CROSS_COMPILE=${CROSS_COMPILE}")
-    make -C "${FOLDER_PATH}/gnu-efi" -j"$( nproc )" "${make_args[@]}" "lib" "inc" "gnuefi"
-    # SUBDIRS: without the examples, which have not been compiled
-    make -C "${FOLDER_PATH}/gnu-efi" "${make_args[@]}" "SUBDIRS=lib inc gnuefi" "PREFIX=/usr" "INSTALLROOT=${SYSROOT_FOLDER_PATH}" install
-    # Only constants, which are the same for all the architectures
-    ln -s "/usr/include/pci" "${SYSROOT_FOLDER_PATH}/usr/include/pci"
-}
-
-build_bootloader()
-{
-    mkdir "${FOLDER_PATH}/build-arm"
-    cd "${FOLDER_PATH}/build-arm"
-    # LIBPCI_*: only the header is needed, and pkg-config must not find the x86 library of the host
-    LIBPCI_CFLAGS=" " LIBPCI_LIBS=" " PKG_CONFIG_LIBDIR="${SYSROOT_FOLDER_PATH}/usr/lib/pkgconfig" \
-        ../source/configure \
-            --host="${CROSS_COMPILE%-}" \
-            --with-gnuefi-sys-dir="${SYSROOT_FOLDER_PATH}" \
-            --with-gnuefi-lib-dir="${SYSROOT_FOLDER_PATH}/usr/lib" \
-            --disable-tests --disable-completion
-    make -j"$( nproc )" "efibootguardaa64.efi"
-    cp "efibootguardaa64.efi" "${FOLDER_PATH}/output/bootaa64.efi"
-}
-
-# It runs during the build, but also in the system to upgrade it.
-# It's static, because the libraries of the cross-compiler are not the ones of the system.
-build_bg_setenv()
-{
-    declare name="${1}"
-    shift
-    mkdir "${FOLDER_PATH}/build-tools-${name}"
-    cd "${FOLDER_PATH}/build-tools-${name}"
-    ../source/configure --disable-bootloader --disable-tests --disable-completion "${@}"
-    make -j"$( nproc )" LDFLAGS="-all-static -s" "bg_setenv"
-}
-
-configure_slot()
-{
-    declare slot="${1}"
-    declare revision="${2}"
-
-    declare -a kernel_args
-    kernel_args=(
-        "root=PARTLABEL=system-${slot}"
-        "rootfstype=ext4"
-        "ro"
-        "initrd=\\initramfs.img"
-        "systemd.volatile=overlay"
-        "systemd.gpt_auto=no"
-        # The kernel keeps the watchdog happy until systemd opens it, but not forever
-        "watchdog.open_timeout=60"
-        "console=tty0"
-        "console=ttyAMA0"
-    )
-
-    declare folder_path="${FOLDER_PATH}/output/config-${slot}"
-    mkdir -p "${folder_path}"
-    printf 'CONFIG-%s' "${slot^^}" | iconv -f "ascii" -t "UTF-16LE" >"${folder_path}/EFILABEL"
-
-    # EFI Boot Guard has no watchdog driver for ARM, and refuses to boot if the timeout is not 0
-    "${FOLDER_PATH}/build-tools-host/bg_setenv" \
-        --filepath="${folder_path}" \
-        --revision="${revision}" \
-        --watchdog=0 \
-        --kernel="C:CONFIG-${slot^^}:Image" \
-        --args="${kernel_args[*]}"
-}
-
-main "${@}"
+exec uv run --locked --project "./builder" jean-loup-system-builder build efibootguard --cache="${usage_cache?}"

@@ -44,8 +44,10 @@ def replace_process(*command: Argument, env: Mapping[str, str] | None = None) ->
 
 
 def _prepare(command: Sequence[Argument]) -> None:
-    if which(command[0]) is None:
-        raise BuildError(f"{command[0]} is not installed!")
+    program = os.fspath(command[0])
+    is_path = "/" in program  # Of a program which has just been compiled, for example
+    if not is_path and which(program) is None:
+        raise BuildError(f"{program} is not installed!")
     echo(f"$ {_format(command)}", err=True)
 
 

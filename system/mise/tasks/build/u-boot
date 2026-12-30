@@ -1,44 +1,12 @@
 #!/usr/bin/env bash
 #MISE description="Cross-compile U-Boot"
-#MISE sources=["mise/tasks/build/u-boot", "scripts/commons", "u-boot.config"]
+#MISE sources=[
+#MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/bootloaders/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/bootloaders/u_boot/*",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 #MISE outputs=["build/bootloaders/u-boot/output/u-boot.bin{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
-# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 
-set -euEo pipefail
-
-# shellcheck source=SCRIPTDIR/../../../scripts/commons
-source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
-
-declare VERSION="2026.10"
-declare SHA256="f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739"
-
-main()
-{
-    setup_cache "u-boot"
-    lock_output "exclusive" "u-boot"
-
-    log "Building U-Boot... "
-    declare folder_path="${BUILD_FOLDER_PATH}/bootloaders/u-boot"
-    rm -rf "${folder_path}"
-    mkdir -p "${folder_path}/output"
-    fetch_source "u-boot" "https://github.com/u-boot/u-boot/archive/refs/tags/v${VERSION}.tar.gz" "${SHA256}" "${folder_path}/source"
-
-    cd "${folder_path}/source"
-    export CROSS_COMPILE
-    # The Python modules are the ones of the host, and not of a virtual environment
-    export PYTHON3="/usr/bin/python3"
-    make qemu_arm64_defconfig
-    ./scripts/kconfig/merge_config.sh -m ".config" "${SYSTEM_FOLDER_PATH}/u-boot.config"
-    make olddefconfig
-
-    declare option
-    for option in "CONFIG_WDT_SBSA=y" "CONFIG_WATCHDOG_AUTOSTART=y"; do
-        grep -qx "${option}" ".config" || die "U-Boot has dropped ${option}! "
-    done
-
-    make -j"$( nproc )" "u-boot.bin"
-    cp "u-boot.bin" "${folder_path}/output/u-boot.bin"
-}
-
-main "${@}"
+exec uv run --locked --project "./builder" jean-loup-system-builder build u-boot --cache="${usage_cache?}"
