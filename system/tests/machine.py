@@ -1,49 +1,31 @@
 """A machine in QEMU, which is controlled with its serial console."""
 
 import re
-import subprocess
 from pathlib import Path
 
 import pexpect
 
-BUILD_FOLDER_PATH = Path(__file__).parent.parent / "build"
+from radium226.jean_loup.system_builder.build_folder import BuildFolder
+from radium226.jean_loup.system_builder.machine import create_disk, qemu_command
+
+BUILD_FOLDER = BuildFolder(Path(__file__).parents[1] / "build")
 
 PROMPT = "@@@ "
 
 
-def create_disk(path: Path, backing_path: Path = BUILD_FOLDER_PATH / "system.img") -> Path:
-    """Only contains what is different from the other disk, which is never changed."""
-    backing_format = "raw" if backing_path.suffix == ".img" else "qcow2"
-    subprocess.run(
-        ["qemu-img", "create", "-q", "-f", "qcow2", "-F", backing_format, "-b", backing_path, path, "8G"],
-        check=True,
-    )
-    return path
-
-
 class Machine:
-    def __init__(self, disk_path: Path) -> None:
+    def __init__(self, disk_path: Path, backing_path: Path = BUILD_FOLDER.image_file_path) -> None:
+        """Its disk only contains what is different from the other one, which is never changed."""
+        create_disk(disk_path, backing_path)
         self.disk_path = disk_path
         self.log_file = disk_path.with_suffix(".log").open("a")
         self.start()
 
     def start(self) -> None:
-        # Same as mise/tasks/start
+        program, *args = qemu_command(BUILD_FOLDER.u_boot_file_path, self.disk_path)
         self.console = pexpect.spawn(
-            "qemu-system-aarch64",
-            [
-                *("-machine", "virt"),
-                *("-cpu", "cortex-a53"),
-                *("-smp", "4"),
-                *("-m", "512M"),
-                *("-bios", str(BUILD_FOLDER_PATH / "bootloaders/u-boot/output/u-boot.bin")),
-                *("-device", "sbsa-gwdt"),
-                *("-action", "watchdog=reset"),
-                *("-drive", f"if=virtio,format=qcow2,file={self.disk_path},discard=unmap,detect-zeroes=unmap"),
-                *("-device", "virtio-gpu-pci"),
-                *("-nic", "user,model=virtio-net-pci"),
-                "-nographic",
-            ],
+            program,
+            args,
             encoding="utf-8",
             codec_errors="replace",
             logfile=self.log_file,

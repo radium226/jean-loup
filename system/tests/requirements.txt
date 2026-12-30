@@ -1,4 +1,0 @@
-pexpect==4.9.0
-pytest==9.0.2
-pytest-xdist==3.8.0
-types-pexpect==4.9.0.20261226

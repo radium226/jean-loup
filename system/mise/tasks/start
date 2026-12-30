@@ -1,34 +1,4 @@
 #!/usr/bin/env bash
 #MISE description="Boot the system in QEMU, on the serial console (Ctrl-A X to quit)"
 
-set -euEo pipefail
-
-# The changes are written in disk.qcow2, which is removed by the next build
-declare DISK_SIZE="${DISK_SIZE:-8G}"
-
-main()
-{
-    [[ -f "./build/system.img" ]] || { echo "The system is not built! " >&2; exit 1; }
-
-    if [[ ! -f "./build/disk.qcow2" ]]; then
-        sudo install -o "$( id -u )" -g "$( id -g )" -m 644 "/dev/null" "./build/disk.qcow2"
-        qemu-img create -q -f "qcow2" -F "raw" -b "system.img" "./build/disk.qcow2" "${DISK_SIZE}"
-    fi
-
-    # Same CPU, number of cores and memory than the Raspberry Pi Zero 2 W
-    exec qemu-system-aarch64 \
-        -machine "virt" \
-        -cpu "cortex-a53" \
-        -smp 4 \
-        -m "512M" \
-        -bios "./build/bootloaders/u-boot/output/u-boot.bin" \
-        -device "sbsa-gwdt" \
-        -action "watchdog=reset" \
-        -drive "if=virtio,format=qcow2,file=./build/disk.qcow2" \
-        -device "virtio-gpu-pci" \
-        -nic "user,model=virtio-net-pci" \
-        -nographic \
-        "${@}"
-}
-
-main "${@}"
+exec uv run --locked --project "./builder" jean-loup-system-builder start "${@}"

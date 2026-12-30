@@ -1,0 +1,46 @@
+[project]
+name = "jean-loup-system-tests"
+version = "0.1.0"
+description = "Test the system of Jean-Loup in QEMU"
+requires-python = ">=3.13"
+dependencies = [
+    "jean-loup-system-builder",
+    "pexpect==4.9.0",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "ty==1.5.0",
+    "types-pexpect==4.9.0.20261226",
+]
+
+[tool.uv]
+package = false # Only tests, so there is nothing to install
+
+[tool.uv.sources]
+jean-loup-system-builder = { path = "../builder", editable = true }
+
+[tool.pytest.ini_options]
+addopts = ["-ra", "-p", "no:cacheprovider", "--durations=0"]
+# The disks of the tests which have passed are removed
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = "1"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # Conflicts with the formatter
+    "CPY001", # No copyright at the top of the files
+    "D", # The names of the tests are enough
+    "PLR2004", # The expected values are easier to read in the tests
+    "S", # The commands are the ones of the tests, and pytest needs assert
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["conftest", "machine", "radium226"]

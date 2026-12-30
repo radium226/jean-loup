@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from machine import Machine, create_disk
+from machine import Machine
 
 StartMachine = Callable[..., Machine]
 GetImage = Callable[[str, Callable[[Path], None]], Path]
@@ -48,7 +48,7 @@ def outdated_image(shared_image: GetImage) -> Path:
     """The slot B is the current one, and has old packages."""
 
     def prepare(path: Path) -> None:
-        machine = Machine(create_disk(path))
+        machine = Machine(path)
         try:
             machine.wait_for_login()
             outdate_packages(machine, "b", OUTDATED_PACKAGE_NAMES)
@@ -66,7 +66,7 @@ def upgraded_image(shared_image: GetImage, outdated_image: Path) -> Path:
     """The slot A has just been upgraded from the slot B, but it can't be booted until in_progress is 0."""
 
     def prepare(path: Path) -> None:
-        machine = Machine(create_disk(path, outdated_image))
+        machine = Machine(path, outdated_image)
         try:
             machine.wait_for_login()
             inhibit_reboot(machine)
@@ -88,7 +88,7 @@ def start_machine(tmp_path: Path) -> Iterator[StartMachine]:
     machines: list[Machine] = []
 
     def start(*backing_path: Path) -> Machine:
-        machine = Machine(create_disk(tmp_path / f"disk-{len(machines)}.qcow2", *backing_path))
+        machine = Machine(tmp_path / f"disk-{len(machines)}.qcow2", *backing_path)
         machines.append(machine)
         return machine
 

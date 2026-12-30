@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
-#MISE description="Check the scripts with shellcheck, and the tests of the system with ruff and ty"
+#MISE description="Check the scripts with shellcheck, the Python projects of the system with ruff and ty, and run the tests of its builder"
 
 set -euEo pipefail
-
-declare RUFF_VERSION="0.17.8"
-declare TY_VERSION="1.5.0"
 
 main()
 {
     # Including the subfolders, and the files which are sourced by the tasks
-    find . -path "./system/build" -prune -o \( -path "*/mise/tasks/*" -o -path "*/customization/*/bin/*" \) -type "f" -print0 |
+    find . \( -path "./system/build" -o -name ".venv" \) -prune -o \( -path "*/mise/tasks/*" -o -path "*/customization/*/bin/*" \) -type "f" -print0 |
         xargs -0 shellcheck --external-sources --check-sourced
 
-    declare tests_folder_path="./system/tests"
-    uvx "ruff@${RUFF_VERSION}" check --no-cache "${tests_folder_path}"
-    uvx "ruff@${RUFF_VERSION}" format --no-cache --check "${tests_folder_path}"
-    # Otherwise, ty uses the virtual environment which is active instead of the one of uvx
-    env --unset="VIRTUAL_ENV" uvx --with-requirements "${tests_folder_path}/requirements.txt" "ty@${TY_VERSION}" check "${tests_folder_path}"
+    declare project_folder_path
+    for project_folder_path in "./system/builder" "./system/tests"; do
+        uv run --locked --directory "${project_folder_path}" ruff check --no-cache
+        uv run --locked --directory "${project_folder_path}" ruff format --no-cache --check
+        uv run --locked --directory "${project_folder_path}" ty check
+    done
+
+    # The ones of the system itself are slow: see //system:test
+    uv run --locked --directory "./system/builder" pytest -p "no:cacheprovider" --quiet
 }
 
 main "${@}"

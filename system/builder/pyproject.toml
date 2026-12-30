@@ -1,0 +1,52 @@
+[project]
+name = "jean-loup-system-builder"
+version = "0.1.0"
+description = "Build the system of Jean-Loup, and start it in QEMU"
+requires-python = ">=3.13"
+dependencies = [
+    "click>=8.5.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+sources = ["src"]
+# radium226.jean_loup is a namespace package, which is shared with the application
+only-include = ["src/radium226/jean_loup/system_builder"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff==0.17.8",
+    "ty==1.5.0",
+]
+
+[project.scripts]
+jean-loup-system-builder = "radium226.jean_loup.system_builder.cli:cli"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+namespace-packages = ["src/radium226", "src/radium226/jean_loup"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # Conflicts with the formatter
+    "CPY001", # No copyright at the top of the files
+    "D", # The names are enough most of the time
+    "EM", # The messages of the exceptions are easier to read where they are raised
+    "S603", # Running other programs is what the builder does
+    "S607", # The programs are the ones of the PATH
+    "TRY003", # Same as EM
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "INP001", # Not a package
+    "S101", # pytest needs assert
+]
