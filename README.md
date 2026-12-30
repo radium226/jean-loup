@@ -1,19 +1,53 @@
-# Jean-Loup
+# Jean-Loup 🪴
+
+Jean-Loup takes time-lapses of plants with a Raspberry Pi Zero 2 W.
 
 > [!IMPORTANT]
 > If you're watching this page from [the repo in GitHub](https://github.com/radium226/jean-loup), please note it's only a read-only mirror from [the repo in SourceHut](https://git.sr.ht/~radium226/jean-loup).
 > You can follow the tickets in [this tracker](https://todo.sr.ht/~radium226/jean-loup).
 
-## Development
+## Status
 
-The project uses [mise](https://mise.jdx.dev/). Each subproject has its own `mise.toml` and tasks:
+The project is being rewritten from scratch:
 
-* [`app`](./app/) contains the Python application
-* [`system`](./system/) contains everything to build the Arch Linux ARM system that will contain the application
+* The base system boots in QEMU, but not on the Raspberry Pi yet
+* The application is only a skeleton: it doesn't take pictures yet, and it's not installed in the system
+
+The previous versions are in the `legacy/<date>-<name>` branches.
+
+## Projects
+
+* [`app`](./app/): the Python application
+* [`system`](./system/): the Arch Linux ARM system which will contain the application
+
+Each project has its own `README.md`, `mise.toml`, and `build` and `clean` tasks. To add one:
+
+1. Create its folder with these files
+2. Add it to `config_roots` in the root [`mise.toml`](./mise.toml)
+3. Add its tasks to the `depends` of the root [`build`](./mise/tasks/build) and [`clean`](./mise/tasks/clean)
+4. Add it to the list above
+
+## Getting started
+
+[mise](https://mise.jdx.dev/) (2026.12 or later) installs most of the tools. Building the system also needs an Arch Linux host with [some packages](./system/README.md#requirements), and `sudo`.
 
 ```bash
-mise trust --all  # Only needed once
-mise run check # Run shellcheck on the tasks
-mise run build
-mise run clean
+mise trust           # Only needed once
+mise //:build        # The first time, it takes at least 20 minutes
+mise //system:start  # Boots the system in QEMU (Ctrl-A X to quit)
 ```
+
+## Tasks
+
+The tasks can be called from any folder:
+
+| Task | Description |
+| --- | --- |
+| `mise //:build` | Build all the projects |
+| `mise //:check` | Run shellcheck on the mise tasks |
+| `mise //:clean` | Remove what has been built |
+| `mise //app:build` | Only build the application |
+| `mise //system:build` | Only build the system |
+| `mise //system:start` | Boot the system in QEMU |
+
+`mise tasks --all` lists all of them. Inside a project, the short names also work: `mise run build` in `app` is the same as `mise //app:build`.

@@ -8,7 +8,7 @@ mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run clean # Removes build/
 ```
 
-The first build takes around 15 minutes, because the bootloaders are compiled with emulation. `build` is made of several tasks, and each of them only runs again when its files have changed:
+The first build takes at least 20 minutes, because the bootloaders are compiled with emulation. `build` is made of several tasks, and each of them only runs again when its files have changed:
 
 * `build:builder`: the ARM chroot with the compilers
 * `build:u-boot` and `build:efibootguard`: the bootloaders
