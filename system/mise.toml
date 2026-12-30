@@ -1,7 +1,6 @@
 [tools]
 jq = "1.8.2"
-# The ansible package only contains the collections: the commands are in ansible-core
-"pipx:ansible-core" = { version = "2.22.1", uvx_args = "--with ansible==15.1.0" }
+uv = "0.14" # Runs pyinfra, whose version is in build:rootfs
 
 # These ones can't be installed by mise, so they have to come from the host:
 # arch-install-scripts, dosfstools, e2fsprogs, mtools, qemu, sudo and util-linux

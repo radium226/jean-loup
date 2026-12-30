@@ -81,7 +81,7 @@ setup_pacman()
     rm -rf "${extra_folder_path}"
     mkdir -p "${extra_folder_path}"
 
-    # The Ansible playbook generates the initramfs, so pacman doesn't have to
+    # The customization generates the initramfs, so pacman doesn't have to
     declare hooks_folder_path="${BUILD_FOLDER_PATH}/hooks"
     mkdir -p "${hooks_folder_path}"
     ln -sfn "/dev/null" "${hooks_folder_path}/90-mkinitcpio-install.hook"
@@ -124,6 +124,29 @@ install_packages()
     unlock
 
     pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman-install.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
+}
+
+# What arch-chroot does, because pyinfra only runs chroot. Without them, mkinitcpio doesn't work.
+mount_api_filesystems()
+{
+    declare rootfs_folder_path="${1}"
+    mount -t "proc" -o "nosuid,noexec,nodev" "proc" "${rootfs_folder_path}/proc"
+    mount -t "sysfs" -o "nosuid,noexec,nodev,ro" "sys" "${rootfs_folder_path}/sys"
+    mount -t "devtmpfs" -o "mode=0755,nosuid" "udev" "${rootfs_folder_path}/dev"
+    mount -t "devpts" -o "mode=0620,gid=5,nosuid,noexec" "devpts" "${rootfs_folder_path}/dev/pts"
+    mount -t "tmpfs" -o "mode=1777,nosuid,nodev" "shm" "${rootfs_folder_path}/dev/shm"
+    mount -t "tmpfs" -o "mode=0755,nosuid,nodev" "run" "${rootfs_folder_path}/run"
+    mount -t "tmpfs" -o "mode=1777,strictatime,nosuid,nodev" "tmp" "${rootfs_folder_path}/tmp"
+    # To resolve names from the chroot
+    mount --bind -o "ro" "/etc/resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
+}
+
+umount_api_filesystems()
+{
+    declare rootfs_folder_path="${1}" path
+    for path in "etc/resolv.conf" "tmp" "run" "dev/shm" "dev/pts" "dev" "sys" "proc"; do
+        umount "${rootfs_folder_path}/${path}"
+    done
 }
 
 # Download an archive (unless it's in the cache), check it, and extract it

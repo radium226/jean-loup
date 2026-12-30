@@ -1,6 +1,0 @@
-base_hostname: jean-loup
-base_locale: C.UTF-8
-base_keymap: us
-base_timezone: Europe/Paris
-# There is neither network nor SSH, so this is only for the console
-base_root_password: root

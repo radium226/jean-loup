@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Install the packages and customize the system with Ansible"
-#MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "ansible/**/*"]
+#MISE description="Install the packages and customize the system with pyinfra"
+#MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "customization/**/*"]
 #MISE outputs=["build/rootfs.ready{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 # With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
@@ -9,6 +9,8 @@ set -euEo pipefail
 
 # shellcheck source=SCRIPTDIR/../../../scripts/commons
 source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
+
+declare PYINFRA_VERSION="3.12.0"
 
 main()
 {
@@ -28,9 +30,10 @@ main()
     install_packages "${rootfs_folder_path}" "./packages.txt"
 
     log "Customizing the root filesystem... "
-    ANSIBLE_CONFIG="./ansible/ansible.cfg" ANSIBLE_HOME="${BUILD_FOLDER_PATH}/ansible" \
-        ansible-playbook --extra-vars "rootfs_folder_path=${rootfs_folder_path}" "./ansible/playbook.yml"
-    rm -rf "${rootfs_folder_path}/root/.ansible"
+    mount_api_filesystems "${rootfs_folder_path}"
+    # As root: Python would write its cache next to the sources, and uv in the home of root
+    PYTHONDONTWRITEBYTECODE=1 UV_CACHE_DIR="${CACHE_FOLDER_PATH}/uv" uvx "pyinfra@${PYINFRA_VERSION}" --yes --chdir "./customization" "@chroot/${rootfs_folder_path}" "deploy.py"
+    umount_api_filesystems "${rootfs_folder_path}"
 
     # The kernel and its initramfs are on the config partitions
     declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
