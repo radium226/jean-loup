@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from radium226.jean_loup.system_builder.shell import BuildError, replace_process
+from radium226.jean_loup.system_builder.shell import Argument, BuildError, replace_process, run
 
 ARM_EMULATION_FILE_PATH = Path("/proc/sys/fs/binfmt_misc/qemu-aarch64")
 
@@ -36,3 +36,8 @@ def enter_namespace() -> None:
         *(sys.executable, "-m", "radium226.jean_loup.system_builder", *sys.argv[1:]),
         env={INSIDE_NAMESPACE_VARIABLE: "true"},
     )
+
+
+def run_as_root(*command: Argument) -> None:
+    """Run a command which can change the files of the other users of the namespace."""
+    run("unshare", *AS_ROOT, *command)

@@ -1,8 +1,4 @@
 [tools]
-jq = "1.8.2"
-uv = "0.14" # Runs pyinfra, whose version is in build:rootfs
+uv = "0.14" # Installs the Python dependencies of builder/ and tests/
 
-# These ones can't be installed by mise, so they have to come from the host:
-# arch-install-scripts, dosfstools, e2fsprogs, mtools, qemu, sudo and util-linux
-# And to cross-compile the bootloaders:
-# aarch64-linux-gnu-gcc, autoconf-archive, base-devel, bc, pciutils, python (with pyelftools and setuptools) and swig
+# The other tools can't be installed by mise, so they have to come from the host: see README.md

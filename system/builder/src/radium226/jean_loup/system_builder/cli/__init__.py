@@ -8,6 +8,7 @@ from click import Path as PathType
 from radium226.jean_loup.system_builder.build_folder import BuildFolder
 
 from .build import build
+from .clean import clean
 from .start import start
 
 
@@ -27,4 +28,5 @@ def cli(context: Context, build_folder_path: Path) -> None:
 
 
 cli.add_command(build)
+cli.add_command(clean)
 cli.add_command(start)

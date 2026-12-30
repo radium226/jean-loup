@@ -29,7 +29,7 @@ Each project has its own `README.md`, `mise.toml`, and `build` and `clean` tasks
 
 ## Getting started
 
-[mise](https://mise.jdx.dev/) (2026.12 or later) installs most of the tools. Building the system also needs an Arch Linux host with [some packages](./system/README.md#requirements), and `sudo`.
+[mise](https://mise.jdx.dev/) (2026.12 or later) installs most of the tools. Building the system also needs an Arch Linux host with [some packages](./system/README.md#requirements), but not `root`.
 
 ```bash
 mise trust           # Only needed once
@@ -44,7 +44,7 @@ The tasks can be called from any folder:
 | Task | Description |
 | --- | --- |
 | `mise //:build` | Build all the projects |
-| `mise //:check` | Run shellcheck on the mise tasks |
+| `mise //:check` | Check the scripts and the Python code of the system, and run the fast tests of its builder |
 | `mise //:clean` | Remove what has been built |
 | `mise //app:build` | Only build the application |
 | `mise //system:build` | Only build the system |

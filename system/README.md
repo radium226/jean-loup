@@ -3,13 +3,18 @@
 Builds the disk image of the Arch Linux ARM (aarch64) system which will contain the application. For now, it only boots in QEMU.
 
 ```bash
-mise run build # Creates build/system.img
+mise run build # Creates build/system.img, without sudo
 mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run test # Boots it, upgrades it and breaks it in QEMU
 mise run clean # Removes build/
 ```
 
-The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed:
+There are two Python projects:
+
+* [`builder`](./builder/) builds the image and starts it: see [its organization](#builder)
+* [`tests`](./tests/) contains the tests in QEMU, and uses the builder to start the machines
+
+The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed. They only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`):
 
 * `build:u-boot` and `build:efibootguard`: the bootloaders, which are cross-compiled on the host
 * `build:rootfs`: the packages and their customization
@@ -19,7 +24,7 @@ A new version of a package is not seen as a change. To upgrade the packages: `mi
 
 ## Cache
 
-The packages, the sources of the bootloaders and pyinfra are kept outside of `build/`, so `clean` doesn't remove them. By default, they are in `.cache` at the root of the repository.
+The packages and the sources of the bootloaders are kept outside of `build/`, so `clean` doesn't remove them. By default, they are in `.cache` at the root of the repository.
 
 To use another folder, set its absolute path in `mise.local.toml`, which is not committed:
 
@@ -32,7 +37,7 @@ mise also reads this file from the parent folders. So, when it's next to the wor
 
 The signatures of the packages and the checksums of the sources are always checked, even when they come from the cache. Several builds can use it at the same time.
 
-`mise run build --cache=no` ignores the cache and downloads everything again, in `build/no-cache`. mise then warns that some outputs have not been generated: this is how these tasks are never skipped.
+`mise run build --cache=no` ignores the cache and downloads them again, in `build/no-cache`. mise then warns that some outputs have not been generated: this is how these tasks are never skipped.
 
 ## Login
 
@@ -42,12 +47,30 @@ The signatures of the packages and the checksums of the sources are always check
 
 ## Requirements
 
-jq and uv are installed by mise, with the versions of [`mise.toml`](./mise.toml). `build:rootfs` then runs pyinfra with `uvx`, and `test` does the same with pytest, in fixed versions: there is nothing to install.
+uv is installed by mise. It then installs the Python dependencies, like pyinfra and pytest, with the versions of the `uv.lock` files. When a dependency of the builder changes, run `uv lock` in both `builder` and `tests`, which depends on it.
 
-The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch Linux, the following packages are needed:
+The other tools depend on the host. On Arch Linux, the following packages are needed:
 
-* For the image: `arch-install-scripts` `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
+* For the image: `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
 * For the bootloaders: `aarch64-linux-gnu-gcc` `autoconf-archive` `base-devel` `bc` `pciutils` `python` `python-pyelftools` `python-setuptools` `swig`
+
+### Without root
+
+The files of the system belong to several users, so the build has to be `root`. But it's only `root` in a [user namespace](https://man.archlinux.org/man/user_namespaces.7): outside, its files belong to you and to users which don't exist on the host.
+
+These users have to be reserved for you, in `/etc/subuid` and in `/etc/subgid`. Arch Linux does it when a user is created. To check it, both commands must show a line which ends with `65536`:
+
+```bash
+grep "^$USER:" /etc/subuid
+grep "^$USER:" /etc/subgid
+```
+
+If there is none: `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $USER`.
+
+A namespace can't do everything:
+
+* `pacstrap` can't be used there, because it mounts its own `/dev` and `/sys`. The builder runs `pacman` directly, and the system uses some devices and the `/sys` of the host
+* `rm -rf build` doesn't work outside of the namespace. Use `mise run clean`
 
 ### ARM emulation
 
@@ -66,6 +89,30 @@ cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 If the file doesn't exist, or after a change of the configuration: `sudo systemctl restart systemd-binfmt.service`.
 
 If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binfmt.d`: it replaces the one of the package, which is in `/usr/lib/binfmt.d`.
+
+## Builder
+
+[`builder`](./builder/) is a command line, `jean-loup-system-builder`. Each part of [its package](./builder/src/radium226/jean_loup/system_builder/) has its own code, with the files it needs next to it:
+
+* `cli`: the commands. They only read the arguments, and call the other packages
+* `bootloaders`: compiles U-Boot and EFI Boot Guard, and configures the slots
+* `rootfs`: installs the packages of `packages.txt`
+* `customization`: customizes them, see [below](#customization)
+* `image`: puts everything in the partitions of `partitions.sfdisk`
+* `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
+
+The modules next to these packages are shared by the steps of the build:
+
+* `shell`: runs the other programs, logs them, and stops the build when one of them fails
+* `build_folder`: where each step writes its outputs, and finds the ones of the others
+* `download_cache`: downloads the sources, and checks them
+* `locks`: lets several builds run at the same time
+* `namespace` and `mounts`: what is needed to work without `root`
+* `slots`: the slots A and B
+
+So a change in one of these modules builds everything again, but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
+
+`mise //:check` runs ruff, ty, and the tests of the builder, which are fast and don't start QEMU.
 
 ## Boot
 
@@ -92,13 +139,13 @@ EFI Boot Guard only tries the new slot once. `confirm-upgrade` runs at each boot
 
 To see what happened: `journalctl -t upgrade-system` and `journalctl -u confirm-upgrade`, with `-b -1` for the previous boot. `bg_printenv` shows the state of both slots.
 
-Only the packages are upgraded: the files of [`customization`](./customization/) need a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
+Only the packages are upgraded: the files of the [customization](#customization) need a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
 
 The keyring of pacman is in `/data`. Each machine generates its own during its first upgrade, because it contains a private key.
 
 ## Tests
 
-`mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. Neither `sudo` nor the disk of `start` is used.
+`mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. The disk of `start` is not used.
 
 They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
 
@@ -111,7 +158,7 @@ When a test fails, its disk and the output of its console are kept in `/tmp/pyte
 
 ## Customization
 
-`pacstrap` installs the packages, then [pyinfra](https://pyinfra.com/) customizes the result through a chroot. [`deploy.py`](./customization/deploy.py) includes one folder per topic:
+Once the packages are installed, [pyinfra](https://pyinfra.com/) customizes the result through a chroot. It calls the `customize_system` function of [`customization`](./builder/src/radium226/jean_loup/system_builder/customization/), which contains one package per topic:
 
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog
@@ -134,16 +181,10 @@ The initramfs is still generated by the ARM system, so this part is not faster.
 There are some limits:
 
 * The [chroot connector](https://docs.pyinfra.com/en/3.x/connectors/chroot.html) of pyinfra is in beta, and so is `files.block`: this is why the version is fixed
-* It runs `chroot` and not `arch-chroot`, so `build:rootfs` mounts what the programs need: `/proc`, `/sys`, `/dev`, `/run` and `/tmp`, and the `/etc/resolv.conf` of the host to resolve names
+* It runs `chroot` and not `arch-chroot`, so the builder mounts what the programs need: `/proc`, `/sys`, `/dev`, `/run` and `/tmp`, and the `/etc/resolv.conf` of the host to resolve names
 * Files are copied from the host, not from the chroot. So never write to a path which is an absolute symbolic link in the ARM system: the file of the host would be replaced
 
-## Files
-
-* [`partitions.sfdisk`](./partitions.sfdisk): the partitions of the image
-* [`packages.txt`](./packages.txt): the packages of the system
-* [`customization`](./customization/): what pyinfra does to customize the system once its packages are installed
-* [`tests`](./tests/): the tests of the system, in QEMU
-* [`scripts`](./scripts/): what is shared by the build tasks
+## Data
 
 The system is mounted read-only with an overlay in memory, so only what is written in `/data` is kept after a reboot:
 

@@ -1,29 +1,4 @@
 #!/usr/bin/env bash
 #MISE description="Remove what build created"
 
-set -euEo pipefail
-
-main()
-{
-    declare build_folder_path="${PWD}/build"
-    [[ -e "${build_folder_path}" ]] || return 0
-
-    # The mounts of the build task are private to it, so there should never be any
-    if findmnt --noheadings --raw --output "TARGET" | grep -qF "${build_folder_path}/"; then
-        echo "Something is mounted in ${build_folder_path}! " >&2
-        exit 1
-    fi
-
-    declare lock_file_path
-    for lock_file_path in "${build_folder_path}/locks/"*; do
-        if [[ -e "${lock_file_path}" ]] && ! flock --nonblock "${lock_file_path}" true; then
-            echo "A build is running! " >&2
-            exit 1
-        fi
-    done
-
-    # The files of the root filesystem belong to other users
-    unshare --map-root-user --map-auto rm -rf --one-file-system "${build_folder_path}"
-}
-
-main "${@}"
+exec uv run --locked --project "./builder" jean-loup-system-builder clean
