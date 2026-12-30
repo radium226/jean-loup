@@ -1,6 +1,6 @@
 from click.testing import CliRunner
 
-from radium226.jean_loup import app
+from radium226.jean_loup.app import app
 
 
 def test_help() -> None:

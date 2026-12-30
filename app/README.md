@@ -10,4 +10,4 @@ mise x -- uv run jean-loup --help
 mise x -- uv run pytest
 ```
 
-The code is in [`src/radium226/jean_loup`](./src/radium226/jean_loup/), and the tests are in [`tests`](./tests/).
+The code is in [`src/radium226/jean_loup/app`](./src/radium226/jean_loup/app/), and the tests are in [`tests`](./tests/).
