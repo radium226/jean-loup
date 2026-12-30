@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Boot the system in QEMU, upgrade it and break it, with pytest (its arguments can be given)"
+#MISE depends=["build"]
+
+set -euEo pipefail
+
+# Each test has its own machine: more of them at the same time would be too slow to boot
+declare PROCESS_COUNT="${PROCESS_COUNT:-3}"
+
+main()
+{
+    export PYTHONDONTWRITEBYTECODE=1
+    uvx --with-requirements "./tests/requirements.txt" "pytest" \
+        --numprocesses "${PROCESS_COUNT}" --dist "worksteal" \
+        -c "./tests/pytest.toml" "./tests" "${@}"
+}
+
+main "${@}"

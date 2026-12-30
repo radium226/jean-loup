@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-#MISE description="Run shellcheck on the mise tasks of all the projects"
+#MISE description="Check the scripts with shellcheck, and the tests of the system with ruff and ty"
 
 set -euEo pipefail
+
+declare RUFF_VERSION="0.17.8"
+declare TY_VERSION="1.5.0"
 
 main()
 {
     # Including the subfolders, and the files which are sourced by the tasks
-    find . -path "./system/build" -prune -o -path "*/mise/tasks/*" -type "f" -print0 |
+    find . -path "./system/build" -prune -o \( -path "*/mise/tasks/*" -o -path "*/customization/*/bin/*" \) -type "f" -print0 |
         xargs -0 shellcheck --external-sources --check-sourced
+
+    declare tests_folder_path="./system/tests"
+    uvx "ruff@${RUFF_VERSION}" check --no-cache "${tests_folder_path}"
+    uvx "ruff@${RUFF_VERSION}" format --no-cache --check "${tests_folder_path}"
+    # Otherwise, ty uses the virtual environment which is active instead of the one of uvx
+    env --unset="VIRTUAL_ENV" uvx --with-requirements "${tests_folder_path}/requirements.txt" "ty@${TY_VERSION}" check "${tests_folder_path}"
 }
 
 main "${@}"

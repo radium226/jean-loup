@@ -9,3 +9,4 @@ config_roots = ["app", "system"]
 # Also available in the projects, which have their own tools in their own mise.toml
 [tools]
 shellcheck = "0.11.0"
+uv = "0.14"

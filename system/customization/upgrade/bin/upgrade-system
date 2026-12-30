@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Upgrades the packages without touching the running system: its slot (A or B) is copied to the other one,
+# which is upgraded, then used by the next boot. See also confirm-upgrade.
+
+set -euEo pipefail
+
+declare WORK_FOLDER_PATH="/run/upgrade-system"
+declare PACMAN_FOLDER_PATH="/data/system/pacman"
+declare INHIBITOR_TIMEOUT=300 # In seconds
+
+main()
+{
+    (( EUID == 0 )) || die "It has to be run as root! "
+    if [[ "${INSIDE_NAMESPACE:-}" != "true" ]]; then
+        # Only one at a time
+        mkdir -p "${WORK_FOLDER_PATH}"
+        exec {LOCK_FD}>"${WORK_FOLDER_PATH}/lock"
+        flock --nonblock "${LOCK_FD}" || die "The system is already being upgraded! "
+        # Every mount is private to this namespace, so they all vanish with it
+        INSIDE_NAMESPACE="true" exec unshare --mount --propagation "private" "${0}" "${@}"
+    fi
+    trap 'log "The upgrade has failed (line ${LINENO}): the current slot is still the one which boots! "' ERR
+
+    declare slot other_slot
+    [[ "$( </proc/cmdline )" =~ root=PARTLABEL=system-([ab]) ]] || die "Unable to find the current slot! "
+    slot="${BASH_REMATCH[1]}"
+    [[ "${slot}" == "a" ]] && other_slot="b" || other_slot="a"
+
+    declare revision
+    read_config "${slot}"
+
+    declare root_folder_path="${WORK_FOLDER_PATH}/root"
+    declare upgrades
+    find_upgrades
+    if [[ -z "${upgrades}" ]]; then
+        log "There is nothing to upgrade. "
+        return 0
+    fi
+    log "To upgrade: "$'\n'"${upgrades}"
+
+    log "Upgrading the slot ${other_slot^^}, from the slot ${slot^^}... "
+    # From now on, it can't be booted until it's ready
+    write_config "${other_slot}" --revision=0 --in_progress=1
+
+    copy_root
+    upgrade_packages
+    copy_kernel
+    umount "${root_folder_path}/data"
+    umount "${root_folder_path}"
+    rm -rf "${PACMAN_FOLDER_PATH}/cache"
+
+    # To be tried once, then confirmed by confirm-upgrade
+    write_config "${other_slot}" --revision="$(( revision + 1 ))" --ustate=1
+    sync
+    log "The slot ${other_slot^^} is ready. "
+
+    reboot_system
+}
+
+# Sets the revision of the slot, once it's sure that it works: it will be the one to go back to
+read_config()
+{
+    declare config_folder_path
+    mount_config "${1}" "ro"
+    declare name value ustate=""
+    while IFS="=" read -r name value; do
+        case "${name}" in
+            "REVISION" ) revision="${value}" ;;
+            "USTATE" ) ustate="${value}" ;;
+        esac
+    done < <( bg_printenv --filepath="${config_folder_path}/BGENV.DAT" --raw --output="revision,ustate" )
+    umount "${config_folder_path}"
+    [[ "${ustate}" == "0" ]] || die "The current slot has not been confirmed yet! "
+}
+
+write_config()
+{
+    declare config_slot="${1}" config_folder_path
+    shift
+
+    # Same arguments than the current slot, except for its root
+    declare kernel_args
+    kernel_args="$( </proc/cmdline )"
+    kernel_args="${kernel_args/root=PARTLABEL=system-${slot}/root=PARTLABEL=system-${config_slot}}"
+
+    mount_config "${config_slot}" "rw"
+    bg_setenv --filepath="${config_folder_path}/BGENV.DAT" --watchdog=0 \
+        --kernel="C:CONFIG-${config_slot^^}:Image" --args="${kernel_args}" "${@}" >"/dev/null"
+    umount "${config_folder_path}"
+}
+
+# Sets config_folder_path
+mount_config()
+{
+    config_folder_path="${WORK_FOLDER_PATH}/config-${1}"
+    mkdir -p "${config_folder_path}"
+    mount -t "vfat" -o "${2}" "/dev/disk/by-partlabel/config-${1}" "${config_folder_path}"
+}
+
+# Sets upgrades. The database is temporary, because the one of pacman must never be synchronized without an upgrade.
+find_upgrades()
+{
+    log "Looking for upgrades... "
+    declare current_folder_path="${WORK_FOLDER_PATH}/current" database_folder_path="${WORK_FOLDER_PATH}/database"
+    # What is copied is the partition, without what was changed in memory since the boot
+    mkdir -p "${current_folder_path}"
+    mount -o "ro" "/dev/disk/by-partlabel/system-${slot}" "${current_folder_path}"
+    rm -rf "${database_folder_path}"
+    mkdir -p "${database_folder_path}"
+    ln -s "${current_folder_path}/var/lib/pacman/local" "${database_folder_path}/local"
+
+    pacman --dbpath "${database_folder_path}" --logfile "/dev/null" --noconfirm -Sy || die "Unable to download the databases! "
+    upgrades="$( pacman --dbpath "${database_folder_path}" -Qu | grep -v '\[ignored\]$' || true )"
+    rm -rf "${database_folder_path}"
+    umount "${current_folder_path}"
+}
+
+copy_root()
+{
+    log "Copying the root... "
+    declare device_path="/dev/disk/by-partlabel/system-${other_slot}"
+    dd if="/dev/disk/by-partlabel/system-${slot}" of="${device_path}" bs="4M" iflag="direct" oflag="direct" conv="fsync" status="none"
+    # The UUID can only be changed right after a check
+    e2fsck -f -p "${device_path}"
+    tune2fs -U "random" -L "system-${other_slot}" "${device_path}" >"/dev/null"
+    mkdir -p "${root_folder_path}"
+    mount "${device_path}" "${root_folder_path}"
+}
+
+upgrade_packages()
+{
+    # The packages may not contain a new kernel, so it starts with the current one
+    declare config_folder_path
+    mount_config "${slot}" "ro"
+    cp "${config_folder_path}/Image" "${root_folder_path}/boot/Image"
+    cp "${config_folder_path}/initramfs.img" "${root_folder_path}/boot/initramfs-linux.img"
+    umount "${config_folder_path}"
+
+    mount --bind "/data" "${root_folder_path}/data"
+    # If the power was cut during the last upgrade, the packages it downloaded may be damaged
+    rm -rf "${PACMAN_FOLDER_PATH}/cache"
+    mkdir -p "${PACMAN_FOLDER_PATH}/cache"
+    if [[ ! -e "${PACMAN_FOLDER_PATH}/gnupg/.ready" ]]; then
+        log "Generating the keyring of pacman... "
+        rm -rf "${PACMAN_FOLDER_PATH}/gnupg"
+        mkdir -p "${PACMAN_FOLDER_PATH}/gnupg"
+        run_in_root pacman-key --init
+        run_in_root pacman-key --populate "archlinuxarm"
+        # Otherwise, it could be marked as ready without being completely written, if the power is cut
+        sync --file-system "${PACMAN_FOLDER_PATH}/gnupg"
+        touch "${PACMAN_FOLDER_PATH}/gnupg/.ready"
+    fi
+
+    log "Upgrading the packages... "
+    run_in_root pacman --cachedir "${PACMAN_FOLDER_PATH}/cache" --noconfirm -Syu
+
+    declare pacnew_file_paths
+    pacnew_file_paths="$( find "${root_folder_path}/etc" -name "*.pacnew" -printf '/etc/%P\n' )"
+    [[ -z "${pacnew_file_paths}" ]] || log "The new version of these files has not been used: "$'\n'"${pacnew_file_paths}"
+
+    # Otherwise, systemd thinks at each boot that /usr has just been updated
+    touch "${root_folder_path}/usr"
+    touch -r "${root_folder_path}/usr" "${root_folder_path}/etc/.updated" "${root_folder_path}/var/.updated"
+}
+
+run_in_root()
+{
+    # -r: resolv.conf is a link to /run, which is mounted by arch-chroot
+    arch-chroot -r "${root_folder_path}" "${@}"
+}
+
+copy_kernel()
+{
+    log "Copying the kernel... "
+    declare config_folder_path
+    mount_config "${other_slot}" "rw"
+    cp "${root_folder_path}/boot/Image" "${config_folder_path}/Image"
+    cp "${root_folder_path}/boot/initramfs-linux.img" "${config_folder_path}/initramfs.img"
+    umount "${config_folder_path}"
+    find "${root_folder_path}/boot" -mindepth 1 -delete
+}
+
+# Rebooting is refused as long as something inhibits it
+reboot_system()
+{
+    log "Rebooting... "
+    trap - ERR
+    declare -i deadline="$(( SECONDS + INHIBITOR_TIMEOUT ))"
+    until systemctl reboot --check-inhibitors=yes 2>"/dev/null"; do
+        if (( SECONDS >= deadline )); then
+            log "Rebooting anyway, after ${INHIBITOR_TIMEOUT} seconds... "
+            # Without logind, which refuses to ignore an inhibitor, even for root
+            systemctl start --job-mode="replace-irreversibly" --no-block "reboot.target"
+            break
+        fi
+        sleep 5
+    done
+}
+
+# On the console and in the logs, which are kept in /data
+log()
+{
+    echo "==> ${*}" >&2
+    logger --tag "upgrade-system" -- "${*}"
+}
+
+die()
+{
+    log "${*}"
+    exit 1
+}
+
+main "${@}"

@@ -35,7 +35,9 @@ main()
     ( cd "${FOLDER_PATH}/source" && autoreconf -fi )
     ! grep -q "^ *AX_" "${FOLDER_PATH}/source/configure" || die "autoconf-archive is not installed! "
     build_bootloader
-    build_bg_setenv
+    build_bg_setenv "host"
+    build_bg_setenv "arm" --host="${CROSS_COMPILE%-}"
+    cp "${FOLDER_PATH}/build-tools-arm/bg_setenv" "${FOLDER_PATH}/output/bg_setenv"
 
     configure_slot "a" 2 # The highest revision is the one which boots
     configure_slot "b" 1
@@ -66,13 +68,16 @@ build_bootloader()
     cp "efibootguardaa64.efi" "${FOLDER_PATH}/output/bootaa64.efi"
 }
 
-# It runs during the build, so it's compiled for the host
+# It runs during the build, but also in the system to upgrade it.
+# It's static, because the libraries of the cross-compiler are not the ones of the system.
 build_bg_setenv()
 {
-    mkdir "${FOLDER_PATH}/build-host"
-    cd "${FOLDER_PATH}/build-host"
-    ../source/configure --disable-bootloader --disable-tests --disable-completion
-    make -j"$( nproc )" "bg_setenv"
+    declare name="${1}"
+    shift
+    mkdir "${FOLDER_PATH}/build-tools-${name}"
+    cd "${FOLDER_PATH}/build-tools-${name}"
+    ../source/configure --disable-bootloader --disable-tests --disable-completion "${@}"
+    make -j"$( nproc )" LDFLAGS="-all-static -s" "bg_setenv"
 }
 
 configure_slot()
@@ -99,7 +104,7 @@ configure_slot()
     printf 'CONFIG-%s' "${slot^^}" | iconv -f "ascii" -t "UTF-16LE" >"${folder_path}/EFILABEL"
 
     # EFI Boot Guard has no watchdog driver for ARM, and refuses to boot if the timeout is not 0
-    "${FOLDER_PATH}/build-host/bg_setenv" \
+    "${FOLDER_PATH}/build-tools-host/bg_setenv" \
         --filepath="${folder_path}" \
         --revision="${revision}" \
         --watchdog=0 \

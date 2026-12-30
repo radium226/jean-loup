@@ -1,0 +1,15 @@
+# systemd feeds the watchdog even if the boot is stuck, for example in emergency mode.
+# It also runs without any upgrade, because the initramfs doesn't know about it.
+[Unit]
+Description=Reboot if the initramfs takes too long
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+Conflicts=initrd-switch-root.target shutdown.target
+Before=initrd-switch-root.target shutdown.target
+IgnoreOnIsolate=yes
+FailureAction=reboot-force
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sleep 86400
+RuntimeMaxSec=5min

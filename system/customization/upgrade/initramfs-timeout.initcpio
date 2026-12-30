@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+build()
+{
+    add_binary "sleep"
+    add_systemd_unit "initramfs-timeout.service"
+    add_symlink "/usr/lib/systemd/system/initrd.target.wants/initramfs-timeout.service" "/etc/systemd/system/initramfs-timeout.service"
+}
+
+help()
+{
+    echo "Reboots if the initramfs takes too long."
+}

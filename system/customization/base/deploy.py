@@ -8,7 +8,7 @@ HOSTNAME = "jean-loup"
 LOCALE = "C.UTF-8"
 KEYMAP = "us"
 TIMEZONE = "Europe/Paris"
-# There is neither network nor SSH, so this is only for the console
+# There is no SSH, so this is only for the consoles, where root is logged in automatically anyway
 ROOT_PASSWORD = "root"
 
 for path, content in {

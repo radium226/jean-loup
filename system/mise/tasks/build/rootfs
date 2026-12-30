@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Install the packages and customize the system with pyinfra"
-#MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "customization/**/*"]
+#MISE depends=["build:efibootguard --cache={{usage.cache}}"]
+#MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "customization/**/*", "build/bootloaders/efibootguard/output/bg_setenv"]
 #MISE outputs=["build/rootfs.ready{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 # With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
@@ -17,6 +18,7 @@ main()
     # As the user, so that the folders of the cache don't belong to root
     [[ "${INSIDE_NAMESPACE:-}" == "true" ]] || setup_cache "rootfs"
     enter_namespace
+    lock_output "shared" "efibootguard"
     lock_output "exclusive" "rootfs"
 
     setup_pacman
@@ -34,6 +36,8 @@ main()
     # As root: Python would write its cache next to the sources, and uv in the home of root
     PYTHONDONTWRITEBYTECODE=1 UV_CACHE_DIR="${CACHE_FOLDER_PATH}/uv" uvx "pyinfra@${PYINFRA_VERSION}" --yes --chdir "./customization" "@chroot/${rootfs_folder_path}" "deploy.py"
     umount_api_filesystems "${rootfs_folder_path}"
+    # Not in the customization, because the one of the host was mounted there
+    ln -sfn "../run/systemd/resolve/stub-resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
 
     # The kernel and its initramfs are on the config partitions
     declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"

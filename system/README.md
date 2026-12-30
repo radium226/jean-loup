@@ -5,6 +5,7 @@ Builds the disk image of the Arch Linux ARM (aarch64) system which will contain 
 ```bash
 mise run build # Creates build/system.img
 mise run start # Boots it on the serial console (Ctrl-A X to quit)
+mise run test # Boots it, upgrades it and breaks it in QEMU
 mise run clean # Removes build/
 ```
 
@@ -35,13 +36,13 @@ The signatures of the packages and the checksums of the sources are always check
 
 ## Login
 
-The login is `root` with `root` as the password: this has to change before there is any network.
+`root` is logged in automatically on the consoles: the screen and the serial port. Its password is `root`. There is a network, but no SSH: both have to change before there is any remote access.
 
 `start` keeps its changes in `build/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU.
 
 ## Requirements
 
-jq and uv are installed by mise, with the versions of [`mise.toml`](./mise.toml). `build:rootfs` then runs pyinfra with `uvx`, in a fixed version: there is nothing to install.
+jq and uv are installed by mise, with the versions of [`mise.toml`](./mise.toml). `build:rootfs` then runs pyinfra with `uvx`, and `test` does the same with pytest, in fixed versions: there is nothing to install.
 
 The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch Linux, the following packages are needed:
 
@@ -72,6 +73,42 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 2. **EFI Boot Guard** boots the slot (A or B) whose configuration has the highest revision. It has no watchdog driver for ARM, so its own timeout has to be 0
 3. **systemd** takes over the watchdog, first in the initramfs and then in the system. It can't be stopped anymore (`nowayout`), so the machine is also reset if systemd itself crashes
 
+## Upgrade
+
+`upgrade-system` upgrades the packages of a machine which is already installed. It's started by hand, as `root`, and needs the network:
+
+1. If there is nothing to upgrade, it stops there
+2. It copies the slot which is running to the other one, without what was changed in memory since the boot
+3. It runs `pacman -Syu` in this copy, then copies the kernel and the initramfs to its config partition
+4. It reboots on this slot. If something inhibits the reboot (see `systemd-inhibit`), it waits for up to 5 minutes, then reboots anyway
+
+The slot which is running is never changed. So if a step fails, or if the power is cut, it's still the one which boots.
+
+EFI Boot Guard only tries the new slot once. `confirm-upgrade` runs at each boot, and confirms the new slot once every service is started and `/data` is mounted. The machine goes back to the old slot by itself when:
+
+* the kernel can't be loaded, or crashes (thanks to the watchdog)
+* a service has failed
+* the boot is not finished after 5 minutes, including in the initramfs
+
+To see what happened: `journalctl -t upgrade-system` and `journalctl -u confirm-upgrade`, with `-b -1` for the previous boot. `bg_printenv` shows the state of both slots.
+
+Only the packages are upgraded: the files of [`customization`](./customization/) need a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
+
+The keyring of pacman is in `/data`. Each machine generates its own during its first upgrade, because it contains a private key.
+
+## Tests
+
+`mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. Neither `sudo` nor the disk of `start` is used.
+
+They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
+
+```bash
+mise run test -k power_cut # Only some of the tests
+PROCESS_COUNT=1 mise run test # One machine at a time, instead of 3
+```
+
+When a test fails, its disk and the output of its console are kept in `/tmp/pytest-of-$USER`.
+
 ## Customization
 
 `pacstrap` installs the packages, then [pyinfra](https://pyinfra.com/) customizes the result through a chroot. [`deploy.py`](./customization/deploy.py) includes one folder per topic:
@@ -79,6 +116,9 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog
 * `data`: what is kept in `/data`
+* `network`: the wired network, with DHCP
+* `login`: `root` is logged in automatically on the consoles
+* `upgrade`: the scripts which upgrade the system
 * `initramfs`: always the last one, because it contains files of the other topics
 
 ### Why pyinfra?
@@ -102,6 +142,7 @@ There are some limits:
 * [`partitions.sfdisk`](./partitions.sfdisk): the partitions of the image
 * [`packages.txt`](./packages.txt): the packages of the system
 * [`customization`](./customization/): what pyinfra does to customize the system once its packages are installed
+* [`tests`](./tests/): the tests of the system, in QEMU
 * [`scripts`](./scripts/): what is shared by the build tasks
 
 The system is mounted read-only with an overlay in memory, so only what is written in `/data` is kept after a reboot:
@@ -109,3 +150,4 @@ The system is mounted read-only with an overlay in memory, so only what is writt
 * `/data/app` is for the application
 * `/data/system/journal` contains the logs
 * `/data/system/machine-id` is generated by the first boot
+* `/data/system/pacman` contains the keyring of pacman

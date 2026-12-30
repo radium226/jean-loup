@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Runs at each boot. After an upgrade, EFI Boot Guard only tries the new slot once: unless it's confirmed,
+# the next boot goes back to the old slot.
+
+set -euEo pipefail
+
+declare TIMEOUT=300 # In seconds
+
+main()
+{
+    # Only the slot which is running: the one with the highest revision could be another one
+    [[ "$( </proc/cmdline )" =~ root=PARTLABEL=system-([ab]) ]]
+    declare config_folder_path="/run/confirm-upgrade"
+    mkdir -p "${config_folder_path}"
+    mount -t "vfat" "/dev/disk/by-partlabel/config-${BASH_REMATCH[1]}" "${config_folder_path}" # Private to the service
+    declare config_file_path="${config_folder_path}/BGENV.DAT"
+
+    declare ustate
+    ustate="$( bg_printenv --filepath="${config_file_path}" --raw --output="ustate" )"
+    case "${ustate}" in
+        "USTATE=0" ) return 0 ;;
+        "USTATE=1" | "USTATE=2" ) ;;
+        * ) echo "Unexpected state: ${ustate}" >&2; return 1 ;;
+    esac
+
+    echo "The system has just been upgraded: waiting for the end of the boot... "
+    declare state
+    while true; do
+        state="$( systemctl is-system-running || true )"
+        [[ "${state}" == "initializing" || "${state}" == "starting" ]] || break
+        if (( SECONDS >= TIMEOUT )); then
+            state="stuck"
+            break
+        fi
+        sleep 2
+    done
+
+    if [[ "${state}" == "running" ]] && mountpoint --quiet "/data"; then
+        bg_setenv --filepath="${config_file_path}" --preserve --ustate=0
+        sync --file-system "${config_file_path}"
+        echo "The upgrade is confirmed. "
+        return 0
+    fi
+
+    echo "The upgrade has failed (${state}), going back to the old slot! " >&2
+    systemctl --failed --no-legend --plain >&2 || true
+    systemctl list-jobs --no-legend --plain >&2 || true
+    journalctl --sync || true
+    # Without logind, which could refuse because of an inhibitor
+    systemctl start --job-mode="replace-irreversibly" --no-block "reboot.target" || systemctl reboot --force
+}
+
+main "${@}"

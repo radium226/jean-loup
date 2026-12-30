@@ -1,0 +1,17 @@
+# Started as early as possible, to also see a boot which is stuck or in emergency mode
+[Unit]
+Description=Confirm the upgrade of the system, or go back to the old slot
+DefaultDependencies=no
+After=tmp.mount
+Conflicts=shutdown.target
+Before=shutdown.target
+IgnoreOnIsolate=yes
+
+[Service]
+# Not oneshot: the boot would wait for it, and it waits for the end of the boot
+Type=exec
+PrivateMounts=yes
+ExecStart=/usr/local/lib/jean-loup/confirm-upgrade
+
+[Install]
+WantedBy=sysinit.target

@@ -26,7 +26,7 @@ main()
         -action "watchdog=reset" \
         -drive "if=virtio,format=qcow2,file=./build/disk.qcow2" \
         -device "virtio-gpu-pci" \
-        -nic "none" \
+        -nic "user,model=virtio-net-pci" \
         -nographic \
         "${@}"
 }
