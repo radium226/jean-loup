@@ -14,7 +14,7 @@ main()
         exit 1
     fi
 
-    if ! flock --nonblock "${build_folder_path}" true || { [[ -e "${build_folder_path}/.lock" ]] && ! sudo flock --nonblock "${build_folder_path}/.lock" true; }; then
+    if [[ -e "${build_folder_path}/.lock" ]] && ! sudo flock --nonblock "${build_folder_path}/.lock" true; then
         echo "A build is running! " >&2
         exit 1
     fi

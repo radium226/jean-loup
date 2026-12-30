@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#MISE description="Compile EFI Boot Guard, and configure the slots"
+#MISE depends=["build:builder"]
+#MISE sources=["mise/tasks/build/efibootguard", "scripts/commons", "build/builder/.ready", "scripts/build-efibootguard"]
+#MISE outputs=["build/bootloaders/efibootguard/output/bootaa64.efi"]
+
+set -euEo pipefail
+
+# shellcheck source=SCRIPTDIR/../../../scripts/commons
+source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
+
+declare VERSION="0.22"
+declare SHA256="6c68c541311dcc8c2be0042f7887acc2a24d2ac68a88d426380fdbda9f476ae8"
+
+main()
+{
+    enter_namespace
+
+    compile_bootloader "efibootguard" \
+        "https://github.com/siemens/efibootguard/archive/refs/tags/v${VERSION}.tar.gz" \
+        "${SHA256}"
+}
+
+main "${@}"

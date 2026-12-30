@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#MISE description="Assemble the disk image"
+#MISE depends=["build:efibootguard", "build:rootfs"]
+#MISE sources=["mise/tasks/build/image", "scripts/commons", "partitions.sfdisk", "build/rootfs.ready", "build/bootloaders/efibootguard/output/**/*"]
+#MISE outputs=["build/system.img"]
+
+set -euEo pipefail
+
+# shellcheck source=SCRIPTDIR/../../../scripts/commons
+source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
+
+main()
+{
+    enter_namespace
+
+    log "Building the disk image... "
+    declare partitions_folder_path="${BUILD_FOLDER_PATH}/partitions"
+    declare efibootguard_folder_path="${BUILD_FOLDER_PATH}/bootloaders/efibootguard/output"
+    declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
+    declare image_file_path="${BUILD_FOLDER_PATH}/system.img"
+    rm -rf "${partitions_folder_path}" "${image_file_path}" "${BUILD_FOLDER_PATH}/disk.qcow2"
+    mkdir -p "${partitions_folder_path}"
+
+    truncate --size "4900M" "${image_file_path}.part"
+    sfdisk --quiet "${image_file_path}.part" <"./partitions.sfdisk"
+
+    declare partition_file_path="${partitions_folder_path}/efi"
+    create_partition "efi"
+    mkfs.fat -F 32 -n "EFI" "${partition_file_path}" >"/dev/null"
+    mmd -i "${partition_file_path}" "::/EFI" "::/EFI/BOOT"
+    mcopy -i "${partition_file_path}" "${efibootguard_folder_path}/bootaa64.efi" "::/EFI/BOOT/BOOTAA64.EFI"
+
+    declare slot
+    for slot in "a" "b"; do
+        partition_file_path="${partitions_folder_path}/config-${slot}"
+        create_partition "config-${slot}"
+        mkfs.fat -F 32 -n "CONFIG-${slot^^}" "${partition_file_path}" >"/dev/null"
+        mcopy -i "${partition_file_path}" \
+            "${efibootguard_folder_path}/config-${slot}/EFILABEL" \
+            "${efibootguard_folder_path}/config-${slot}/BGENV.DAT" \
+            "${boot_folder_path}/Image" \
+            "${boot_folder_path}/initramfs.img" \
+            "::/"
+
+        partition_file_path="${partitions_folder_path}/system-${slot}"
+        create_partition "system-${slot}"
+        mkfs.ext4 -q -L "system-${slot}" -d "${BUILD_FOLDER_PATH}/rootfs" "${partition_file_path}"
+    done
+
+    declare data_folder_path="${BUILD_FOLDER_PATH}/data"
+    rm -rf "${data_folder_path}"
+    install -d -m 755 "${data_folder_path}" "${data_folder_path}/app" "${data_folder_path}/system" "${data_folder_path}/system/journal"
+    create_partition "data"
+    # 4K blocks, even if it's small: it will be expanded on the first boot
+    mkfs.ext4 -q -b 4096 -L "data" -d "${data_folder_path}" "${partitions_folder_path}/data"
+
+    declare name start
+    while read -r name start; do
+        dd if="${partitions_folder_path}/${name}" of="${image_file_path}.part" \
+            bs="1M" oflag="seek_bytes" seek="$(( start * 512 ))" conv="notrunc,sparse" status="none"
+    done < <( sfdisk --json "${image_file_path}.part" | jq -r '.partitiontable.partitions[] | "\(.name) \(.start)"' )
+
+    rm -rf "${partitions_folder_path}"
+    mv "${image_file_path}.part" "${image_file_path}"
+    chown "${SUDO_UID}:${SUDO_GID}" "${image_file_path}"
+    log "The image is ready: ${image_file_path}"
+}
+
+create_partition()
+{
+    declare name="${1}"
+    declare size
+    size="$( sfdisk --json "${BUILD_FOLDER_PATH}/system.img.part" | jq --arg name "${name}" '.partitiontable.partitions[] | select(.name == $name).size' )"
+    truncate --size "$(( size * 512 ))" "${BUILD_FOLDER_PATH}/partitions/${name}"
+}
+
+main "${@}"

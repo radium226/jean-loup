@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Compile U-Boot"
+#MISE depends=["build:builder"]
+#MISE sources=["mise/tasks/build/u-boot", "scripts/commons", "build/builder/.ready", "scripts/build-u-boot", "u-boot.config"]
+#MISE outputs=["build/bootloaders/u-boot/output/u-boot.bin"]
+
+set -euEo pipefail
+
+# shellcheck source=SCRIPTDIR/../../../scripts/commons
+source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
+
+declare VERSION="2026.10"
+declare SHA256="f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739"
+
+main()
+{
+    enter_namespace
+
+    compile_bootloader "u-boot" \
+        "https://github.com/u-boot/u-boot/archive/refs/tags/v${VERSION}.tar.gz" \
+        "${SHA256}" \
+        "./u-boot.config"
+}
+
+main "${@}"

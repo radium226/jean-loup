@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="Build the disk image of the system in build/ (uses sudo)"
+#MISE depends=["build:u-boot", "build:image"]

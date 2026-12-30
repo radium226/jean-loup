@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Shared by the build tasks
+
+set -euEo pipefail
+
+declare SYSTEM_FOLDER_PATH
+SYSTEM_FOLDER_PATH="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
+
+declare BUILD_FOLDER_PATH="${SYSTEM_FOLDER_PATH}/build"
+
+# See https://archlinuxarm.org/about/package-signing
+declare ARCH_LINUX_ARM_KEY="68B3537F39A313B3E574D06777193F152BDBE6A6"
+
+# Only used inside the mount namespace
+declare GNUPG_FOLDER_PATH="/mnt"
+
+# Run the current task again as root, with its own mounts
+enter_namespace()
+{
+    cd "${SYSTEM_FOLDER_PATH}"
+
+    if [[ "${INSIDE_NAMESPACE:-}" != "true" ]]; then
+        [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
+        mkdir -p "${BUILD_FOLDER_PATH}"
+        # Every mount is private to this namespace: they all vanish with it, even if the task is interrupted
+        # sudo resets PATH, but the tools installed by mise are needed
+        exec sudo env "PATH=${PATH}" "INSIDE_NAMESPACE=true" \
+            unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
+                "$( realpath "${0}" )"
+    fi
+
+    # mise runs the tasks in parallel, but they share the builder and the cache of pacman
+    exec 9>"${BUILD_FOLDER_PATH}/.lock"
+    flock 9
+}
+
+setup_pacman()
+{
+    mkdir -p "${BUILD_FOLDER_PATH}/cache/pacman"
+    sed -e "s,@BUILD_FOLDER_PATH@,${BUILD_FOLDER_PATH},g" "./pacman.conf" >"${BUILD_FOLDER_PATH}/pacman.conf"
+
+    # The path of the socket of gpg-agent can't be longer than ~100 characters, so let's use a short one
+    mkdir -p "${BUILD_FOLDER_PATH}/gnupg"
+    chmod 700 "${BUILD_FOLDER_PATH}/gnupg"
+    mount --bind "${BUILD_FOLDER_PATH}/gnupg" "${GNUPG_FOLDER_PATH}"
+
+    if [[ ! -e "${GNUPG_FOLDER_PATH}/.ready" ]]; then
+        log "Setting up the Arch Linux ARM key... "
+        find "${GNUPG_FOLDER_PATH}" -mindepth 1 -delete
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --init
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --add "./archlinuxarm.gpg"
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --lsign-key "${ARCH_LINUX_ARM_KEY}"
+        touch "${GNUPG_FOLDER_PATH}/.ready"
+    fi
+}
+
+install_packages()
+{
+    declare rootfs_folder_path="${1}"
+    declare packages_file_path="${2}"
+
+    declare -a package_names
+    mapfile -t package_names <"${packages_file_path}"
+
+    mkdir -p "${rootfs_folder_path}"
+    mount --bind "${rootfs_folder_path}" "${rootfs_folder_path}" # arch-chroot wants a mount point
+    pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
+}
+
+# Compile a bootloader in the ARM chroot of the builder, with scripts/build-<name>
+compile_bootloader()
+{
+    declare name="${1}" url="${2}" sha256="${3}"
+    shift 3
+    declare -a config_file_paths=("${@}")
+
+    declare folder_path="${BUILD_FOLDER_PATH}/bootloaders/${name}"
+
+    log "Building ${name}... "
+    rm -rf --one-file-system "${folder_path}"
+    mkdir -p "${folder_path}/source" "${folder_path}/output"
+    [[ "${#config_file_paths[@]}" -eq 0 ]] || cp "${config_file_paths[@]}" "${folder_path}/"
+
+    declare archive_file_path="${BUILD_FOLDER_PATH}/cache/${name}-${sha256::12}.tar.gz"
+    if [[ ! -f "${archive_file_path}" ]]; then
+        curl -fsSL --retry 3 -o "${archive_file_path}.part" "${url}"
+        mv "${archive_file_path}.part" "${archive_file_path}"
+    fi
+    echo "${sha256}  ${archive_file_path}" | sha256sum --check --quiet
+    tar -xzf "${archive_file_path}" --strip-components=1 --no-same-owner -C "${folder_path}/source"
+
+    declare builder_folder_path="${BUILD_FOLDER_PATH}/builder"
+    mount --bind "${builder_folder_path}" "${builder_folder_path}" # arch-chroot wants a mount point
+    install -Dm755 "./scripts/build-${name}" "${builder_folder_path}/usr/local/bin/build-${name}"
+    mkdir -p "${builder_folder_path}/work"
+    mount --bind "${folder_path}" "${builder_folder_path}/work"
+    arch-chroot "${builder_folder_path}" "build-${name}"
+    umount "${builder_folder_path}/work"
+    umount "${builder_folder_path}"
+}
+
+log()
+{
+    echo "==> ${*}" >&2
+}
+
+die()
+{
+    echo "${*}" >&2
+    exit 1
+}

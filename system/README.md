@@ -8,11 +8,18 @@ mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run clean # Removes build/
 ```
 
-The first build takes around 15 minutes, because the bootloaders are compiled with emulation. After that, they're only compiled again when their version or their configuration changes.
+The first build takes around 15 minutes, because the bootloaders are compiled with emulation. `build` is made of several tasks, and each of them only runs again when its files have changed:
+
+* `build:builder`: the ARM chroot with the compilers
+* `build:u-boot` and `build:efibootguard`: the bootloaders
+* `build:rootfs`: the packages and their customization
+* `build:image`: the disk image
+
+A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
 
 The login is `root` with `root` as the password: this has to change before there is any network.
 
-`start` keeps its changes in `build/disk.qcow2`, until the next build. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU.
+`start` keeps its changes in `build/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU.
 
 ## Requirements
 
