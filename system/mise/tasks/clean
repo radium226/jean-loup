@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Remove what build created (uses sudo)"
+#MISE description="Remove what build created"
 
 set -euEo pipefail
 
@@ -22,7 +22,8 @@ main()
         fi
     done
 
-    sudo rm -rf --one-file-system "${build_folder_path}"
+    # The files of the root filesystem belong to other users
+    unshare --map-root-user --map-auto rm -rf --one-file-system "${build_folder_path}"
 }
 
 main "${@}"

@@ -66,7 +66,6 @@ main()
 
     rm -rf "${partitions_folder_path}"
     mv "${image_file_path}.part" "${image_file_path}"
-    chown "${SUDO_UID}:${SUDO_GID}" "${image_file_path}"
     log "The image is ready: ${image_file_path}"
 }
 

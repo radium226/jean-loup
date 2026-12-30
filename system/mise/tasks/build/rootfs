@@ -33,8 +33,11 @@ main()
 
     log "Customizing the root filesystem... "
     mount_api_filesystems "${rootfs_folder_path}"
-    # As root: Python would write its cache next to the sources, and uv in the home of root
-    PYTHONDONTWRITEBYTECODE=1 UV_CACHE_DIR="${CACHE_FOLDER_PATH}/uv" uvx "pyinfra@${PYINFRA_VERSION}" --yes --chdir "./customization" "@chroot/${rootfs_folder_path}" "deploy.py"
+    # To resolve names from the chroot
+    mount --bind "/etc/resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
+    # Python would write its cache next to the sources
+    PYTHONDONTWRITEBYTECODE=1 uvx "pyinfra@${PYINFRA_VERSION}" --yes --chdir "./customization" "@chroot/${rootfs_folder_path}" "deploy.py"
+    umount "${rootfs_folder_path}/etc/resolv.conf"
     umount_api_filesystems "${rootfs_folder_path}"
     # Not in the customization, because the one of the host was mounted there
     ln -sfn "../run/systemd/resolve/stub-resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
@@ -50,7 +53,6 @@ main()
     # Otherwise, systemd thinks at each boot that /usr has just been updated
     touch "${rootfs_folder_path}/usr"
     touch -r "${rootfs_folder_path}/usr" "${rootfs_folder_path}/etc/.updated" "${rootfs_folder_path}/var/.updated"
-    umount "${rootfs_folder_path}"
 
     date --iso-8601="ns" >"${BUILD_FOLDER_PATH}/rootfs.ready"
 }

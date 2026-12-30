@@ -35,7 +35,8 @@ setup_cache()
     export CACHE_FOLDER_PATH
 }
 
-# Run the current task again as root, with its own mounts
+# Run the current task again in a user namespace: it's root there, but only the user outside.
+# The other owners of the files are the ones of /etc/subuid and /etc/subgid.
 enter_namespace()
 {
     [[ "${INSIDE_NAMESPACE:-}" != "true" ]] || return 0
@@ -43,9 +44,8 @@ enter_namespace()
     [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
     mkdir -p "${BUILD_FOLDER_PATH}/locks" # As the user, because some tasks don't run as root
     # Every mount is private to this namespace: they all vanish with it, even if the task is interrupted
-    # sudo resets PATH, but the tools installed by mise are needed
-    exec sudo env "PATH=${PATH}" "INSIDE_NAMESPACE=true" "CACHE_FOLDER_PATH=${CACHE_FOLDER_PATH:-}" \
-        unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
+    export INSIDE_NAMESPACE="true"
+    exec unshare --map-root-user --map-auto --mount --propagation "private" --pid --fork --kill-child --mount-proc \
             "$( realpath "${0}" )"
 }
 
@@ -112,8 +112,10 @@ install_packages()
     declare -a package_names
     mapfile -t package_names <"${packages_file_path}"
 
-    mkdir -p "${rootfs_folder_path}/var/lib/pacman"
-    mount --bind "${rootfs_folder_path}" "${rootfs_folder_path}" # arch-chroot wants a mount point
+    # Same as pacstrap, which can't be used inside a namespace
+    mkdir -p "${rootfs_folder_path}/var/lib/pacman" "${rootfs_folder_path}/var/log" "${rootfs_folder_path}/var/cache/pacman/pkg" "${rootfs_folder_path}/etc/pacman.d"
+    mkdir -m 0555 "${rootfs_folder_path}/"{run,dev,sys,proc}
+    mkdir -m 1777 "${rootfs_folder_path}/tmp"
 
     # The other worktrees use the same cache, but only the download has to wait for them
     log "Downloading the packages which are not in ${CACHE_FOLDER_PATH}... "
@@ -123,29 +125,40 @@ install_packages()
         --disable-sandbox --noconfirm -Syw "${package_names[@]}" {LOCK_FD}<&- # Nothing left in the background may keep the lock
     unlock
 
-    pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman-install.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
+    mount_api_filesystems "${rootfs_folder_path}"
+    pacman --config "${BUILD_FOLDER_PATH}/pacman-install.conf" \
+        --root "${rootfs_folder_path}" --dbpath "${rootfs_folder_path}/var/lib/pacman" \
+        --disable-sandbox --noconfirm -Sy --needed "${package_names[@]}"
+    umount_api_filesystems "${rootfs_folder_path}"
 }
 
-# What arch-chroot does, because pyinfra only runs chroot. Without them, mkinitcpio doesn't work.
+# What the programs of the chroot need. In a user namespace, devtmpfs and sysfs can't be mounted,
+# so /dev only contains some devices of the host.
 mount_api_filesystems()
 {
-    declare rootfs_folder_path="${1}"
+    declare rootfs_folder_path="${1}" name
     mount -t "proc" -o "nosuid,noexec,nodev" "proc" "${rootfs_folder_path}/proc"
-    mount -t "sysfs" -o "nosuid,noexec,nodev,ro" "sys" "${rootfs_folder_path}/sys"
-    mount -t "devtmpfs" -o "mode=0755,nosuid" "udev" "${rootfs_folder_path}/dev"
-    mount -t "devpts" -o "mode=0620,gid=5,nosuid,noexec" "devpts" "${rootfs_folder_path}/dev/pts"
+    mount --rbind "/sys" "${rootfs_folder_path}/sys"
+    mount -t "tmpfs" -o "mode=0755,nosuid" "dev" "${rootfs_folder_path}/dev"
+    for name in "full" "null" "random" "tty" "urandom" "zero"; do
+        touch "${rootfs_folder_path}/dev/${name}"
+        mount --bind "/dev/${name}" "${rootfs_folder_path}/dev/${name}"
+    done
+    ln -s "/proc/self/fd" "${rootfs_folder_path}/dev/fd"
+    ln -s "/proc/self/fd/0" "${rootfs_folder_path}/dev/stdin"
+    ln -s "/proc/self/fd/1" "${rootfs_folder_path}/dev/stdout"
+    ln -s "/proc/self/fd/2" "${rootfs_folder_path}/dev/stderr"
+    mkdir "${rootfs_folder_path}/dev/shm"
     mount -t "tmpfs" -o "mode=1777,nosuid,nodev" "shm" "${rootfs_folder_path}/dev/shm"
     mount -t "tmpfs" -o "mode=0755,nosuid,nodev" "run" "${rootfs_folder_path}/run"
     mount -t "tmpfs" -o "mode=1777,strictatime,nosuid,nodev" "tmp" "${rootfs_folder_path}/tmp"
-    # To resolve names from the chroot
-    mount --bind -o "ro" "/etc/resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
 }
 
 umount_api_filesystems()
 {
     declare rootfs_folder_path="${1}" path
-    for path in "etc/resolv.conf" "tmp" "run" "dev/shm" "dev/pts" "dev" "sys" "proc"; do
-        umount "${rootfs_folder_path}/${path}"
+    for path in "tmp" "run" "dev" "sys" "proc"; do
+        umount --lazy "${rootfs_folder_path}/${path}" # With everything which is mounted inside
     done
 }
 
