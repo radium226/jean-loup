@@ -39,7 +39,7 @@ The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch 
 
 `pacstrap` installs the packages, then Ansible customizes the result through a chroot, with one role per topic:
 
-* `base`: hostname, locale, timezone and root password
+* `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog
 * `data`: what is kept in `/data`
 * `initramfs`: always the last one, because it contains files of the other roles

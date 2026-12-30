@@ -22,3 +22,10 @@
   ansible.builtin.user:
     name: root
     password: "{{ base_root_password | password_hash('sha512') }}"
+
+# Not in /etc/profile.d, which is only read by login shells
+- name: Show the slot of the running system (A or B) in the prompt
+  ansible.builtin.blockinfile:
+    path: /etc/bash.bashrc
+    marker: "# {mark} jean-loup"
+    block: "{{ lookup('ansible.builtin.file', 'prompt.bash') }}"
