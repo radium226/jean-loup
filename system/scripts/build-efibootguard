@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Runs inside the ARM builder chroot, with /work bound to build/bootloaders/efibootguard
+
+set -euEo pipefail
+
+main()
+{
+    build_efi_boot_guard
+    configure_slot "a" 2 # The highest revision is the one which boots
+    configure_slot "b" 1
+}
+
+build_efi_boot_guard()
+{
+    cd "/work/source"
+    autoreconf -fi
+    ./configure
+    make -j"$( nproc )" "efibootguardaa64.efi" "bg_setenv"
+    cp "efibootguardaa64.efi" "/work/output/bootaa64.efi"
+}
+
+configure_slot()
+{
+    declare slot="${1}"
+    declare revision="${2}"
+
+    declare -a kernel_args
+    kernel_args=(
+        "root=PARTLABEL=system-${slot}"
+        "rootfstype=ext4"
+        "ro"
+        "initrd=\\initramfs.img"
+        "systemd.volatile=overlay"
+        "systemd.gpt_auto=no"
+        # The kernel keeps the watchdog happy until systemd opens it, but not forever
+        "watchdog.open_timeout=60"
+        "console=tty0"
+        "console=ttyAMA0"
+    )
+
+    declare folder_path="/work/output/config-${slot}"
+    mkdir -p "${folder_path}"
+    printf 'CONFIG-%s' "${slot^^}" | iconv -f "ascii" -t "UTF-16LE" >"${folder_path}/EFILABEL"
+
+    # EFI Boot Guard has no watchdog driver for ARM, and refuses to boot if the timeout is not 0
+    "/work/source/bg_setenv" \
+        --filepath="${folder_path}" \
+        --revision="${revision}" \
+        --watchdog=0 \
+        --kernel="C:CONFIG-${slot^^}:Image" \
+        --args="${kernel_args[*]}"
+}
+
+main "${@}"

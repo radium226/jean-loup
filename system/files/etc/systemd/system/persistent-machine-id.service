@@ -1,0 +1,14 @@
+# Runs in the initramfs: systemd reads the machine ID as soon as it starts from the root
+[Unit]
+Description=Persistent Machine ID
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+ConditionPathIsMountPoint=/sysroot/data
+After=sysroot.mount systemd-volatile-root.service sysroot-data.mount
+Before=initrd-fs.target shutdown.target initrd-switch-root.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/jean-loup/persistent-machine-id

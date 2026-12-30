@@ -1,11 +1,25 @@
 #!/usr/bin/env bash
-#MISE description="Remove what build created"
+#MISE description="Remove what build created (uses sudo)"
 
 set -euEo pipefail
 
 main()
 {
-    rm -rf "./build"
+    declare build_folder_path="${PWD}/build"
+    [[ -e "${build_folder_path}" ]] || return 0
+
+    # The mounts of the build task are private to it, so there should never be any
+    if findmnt --noheadings --raw --output "TARGET" | grep -qF "${build_folder_path}/"; then
+        echo "Something is mounted in ${build_folder_path}! " >&2
+        exit 1
+    fi
+
+    if ! flock --nonblock "${build_folder_path}" true || { [[ -e "${build_folder_path}/.lock" ]] && ! sudo flock --nonblock "${build_folder_path}/.lock" true; }; then
+        echo "A build is running! " >&2
+        exit 1
+    fi
+
+    sudo rm -rf --one-file-system "${build_folder_path}"
 }
 
 main "${@}"

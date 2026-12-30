@@ -1,11 +1,231 @@
 #!/usr/bin/env bash
-#MISE description="Build the system (not implemented yet)"
+#MISE description="Build the disk image of the system in build/ (uses sudo)"
 
 set -euEo pipefail
 
+declare U_BOOT_VERSION="2026.10"
+declare U_BOOT_SHA256="f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739"
+
+declare EFI_BOOT_GUARD_VERSION="0.22"
+declare EFI_BOOT_GUARD_SHA256="6c68c541311dcc8c2be0042f7887acc2a24d2ac68a88d426380fdbda9f476ae8"
+
+# See https://archlinuxarm.org/about/package-signing
+declare ARCH_LINUX_ARM_KEY="68B3537F39A313B3E574D06777193F152BDBE6A6"
+
+declare SYSTEM_FOLDER_PATH
+SYSTEM_FOLDER_PATH="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../.." && pwd )"
+
+declare BUILD_FOLDER_PATH="${SYSTEM_FOLDER_PATH}/build"
+
+# Only used inside the mount namespace
+declare GNUPG_FOLDER_PATH="/mnt"
+
 main()
 {
-    echo "Building the system is not implemented yet! " >&2
+    cd "${SYSTEM_FOLDER_PATH}"
+
+    if [[ "${1:-}" != "--inside-namespace" ]]; then
+        [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
+        mkdir -p "${BUILD_FOLDER_PATH}"
+        # Every mount is private to this namespace: they all vanish with it, even if the build is interrupted
+        exec sudo unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
+            "${BASH_SOURCE[0]}" --inside-namespace
+    fi
+
+    exec 9>"${BUILD_FOLDER_PATH}/.lock"
+    flock --nonblock 9 || die "Another build is running! "
+
+    setup_pacman
+    build_bootloader "u-boot" \
+        "https://github.com/u-boot/u-boot/archive/refs/tags/v${U_BOOT_VERSION}.tar.gz" \
+        "${U_BOOT_SHA256}" \
+        "./u-boot.config"
+    build_bootloader "efibootguard" \
+        "https://github.com/siemens/efibootguard/archive/refs/tags/v${EFI_BOOT_GUARD_VERSION}.tar.gz" \
+        "${EFI_BOOT_GUARD_SHA256}"
+    build_rootfs
+    build_image
+    log "The image is ready: ${BUILD_FOLDER_PATH}/system.img"
+}
+
+setup_pacman()
+{
+    mkdir -p "${BUILD_FOLDER_PATH}/cache/pacman"
+    sed -e "s,@BUILD_FOLDER_PATH@,${BUILD_FOLDER_PATH},g" "./pacman.conf" >"${BUILD_FOLDER_PATH}/pacman.conf"
+
+    # The path of the socket of gpg-agent can't be longer than ~100 characters, so let's use a short one
+    mkdir -p "${BUILD_FOLDER_PATH}/gnupg"
+    chmod 700 "${BUILD_FOLDER_PATH}/gnupg"
+    mount --bind "${BUILD_FOLDER_PATH}/gnupg" "${GNUPG_FOLDER_PATH}"
+
+    if [[ ! -e "${GNUPG_FOLDER_PATH}/.ready" ]]; then
+        log "Setting up the Arch Linux ARM key... "
+        find "${GNUPG_FOLDER_PATH}" -mindepth 1 -delete
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --init
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --add "./archlinuxarm.gpg"
+        pacman-key --gpgdir "${GNUPG_FOLDER_PATH}" --lsign-key "${ARCH_LINUX_ARM_KEY}"
+        touch "${GNUPG_FOLDER_PATH}/.ready"
+    fi
+}
+
+# Compiling with emulation is slow, so it's only done again when something has changed
+build_bootloader()
+{
+    declare name="${1}" url="${2}" sha256="${3}"
+    shift 3
+    declare -a config_file_paths=("${@}")
+
+    declare folder_path="${BUILD_FOLDER_PATH}/bootloaders/${name}"
+    declare fingerprint
+    fingerprint="$( { echo "${sha256}"; cat "./scripts/build-${name}" "./builder-packages.txt" "${config_file_paths[@]}"; } | sha256sum )"
+    if [[ "$( cat "${folder_path}/.fingerprint" 2>"/dev/null" )" == "${fingerprint}" ]]; then
+        log "${name} is already built"
+        return
+    fi
+
+    log "Building ${name}... "
+    rm -rf --one-file-system "${folder_path}"
+    mkdir -p "${folder_path}/source" "${folder_path}/output"
+    [[ "${#config_file_paths[@]}" -eq 0 ]] || cp "${config_file_paths[@]}" "${folder_path}/"
+
+    declare archive_file_path="${BUILD_FOLDER_PATH}/cache/${name}-${sha256::12}.tar.gz"
+    if [[ ! -f "${archive_file_path}" ]]; then
+        curl -fsSL --retry 3 -o "${archive_file_path}.part" "${url}"
+        mv "${archive_file_path}.part" "${archive_file_path}"
+    fi
+    echo "${sha256}  ${archive_file_path}" | sha256sum --check --quiet
+    tar -xzf "${archive_file_path}" --strip-components=1 --no-same-owner -C "${folder_path}/source"
+
+    declare builder_folder_path="${BUILD_FOLDER_PATH}/builder"
+    install_packages "${builder_folder_path}" "./builder-packages.txt"
+    install -Dm755 "./scripts/build-${name}" "${builder_folder_path}/usr/local/bin/build-${name}"
+    mkdir -p "${builder_folder_path}/work"
+    mount --bind "${folder_path}" "${builder_folder_path}/work"
+    arch-chroot "${builder_folder_path}" "build-${name}"
+    umount "${builder_folder_path}/work"
+    umount "${builder_folder_path}"
+
+    echo "${fingerprint}" >"${folder_path}/.fingerprint"
+}
+
+install_packages()
+{
+    declare rootfs_folder_path="${1}"
+    declare packages_file_path="${2}"
+
+    declare -a package_names
+    mapfile -t package_names <"${packages_file_path}"
+
+    mkdir -p "${rootfs_folder_path}"
+    mount --bind "${rootfs_folder_path}" "${rootfs_folder_path}" # arch-chroot wants a mount point
+    pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
+}
+
+build_rootfs()
+{
+    log "Building the root filesystem... "
+    declare rootfs_folder_path="${BUILD_FOLDER_PATH}/rootfs"
+    rm -rf --one-file-system "${rootfs_folder_path}"
+    mkdir -p "${rootfs_folder_path}"
+
+    # Before the packages, because the initramfs is generated when the kernel is installed
+    cp -r --no-preserve="ownership" "./files/." "${rootfs_folder_path}/"
+    install_packages "${rootfs_folder_path}" "./packages.txt"
+
+    # These ones belong to packages
+    cp "./fstab" "${rootfs_folder_path}/etc/fstab"
+    echo "uninitialized" >"${rootfs_folder_path}/etc/machine-id"
+    ln -sf "../usr/share/zoneinfo/Europe/Paris" "${rootfs_folder_path}/etc/localtime"
+    mkdir -p "${rootfs_folder_path}/data" "${rootfs_folder_path}/var/log/journal"
+
+    # There is neither network nor SSH, so this is only for the console
+    echo "root:root" | arch-chroot "${rootfs_folder_path}" chpasswd
+
+    # The kernel and its initramfs are on the config partitions
+    declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
+    rm -rf "${boot_folder_path}"
+    mkdir -p "${boot_folder_path}"
+    cp "${rootfs_folder_path}/boot/Image" "${boot_folder_path}/Image"
+    cp "${rootfs_folder_path}/boot/initramfs-linux.img" "${boot_folder_path}/initramfs.img"
+    find "${rootfs_folder_path}/boot" -mindepth 1 -delete
+
+    # Otherwise, systemd thinks at each boot that /usr has just been updated
+    touch "${rootfs_folder_path}/usr"
+    touch -r "${rootfs_folder_path}/usr" "${rootfs_folder_path}/etc/.updated" "${rootfs_folder_path}/var/.updated"
+    umount "${rootfs_folder_path}"
+}
+
+build_image()
+{
+    log "Building the disk image... "
+    declare partitions_folder_path="${BUILD_FOLDER_PATH}/partitions"
+    declare efibootguard_folder_path="${BUILD_FOLDER_PATH}/bootloaders/efibootguard/output"
+    declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
+    declare image_file_path="${BUILD_FOLDER_PATH}/system.img"
+    rm -rf "${partitions_folder_path}" "${image_file_path}" "${BUILD_FOLDER_PATH}/disk.qcow2"
+    mkdir -p "${partitions_folder_path}"
+
+    truncate --size "4900M" "${image_file_path}.part"
+    sfdisk --quiet "${image_file_path}.part" <"./partitions.sfdisk"
+
+    declare partition_file_path="${partitions_folder_path}/efi"
+    create_partition "efi"
+    mkfs.fat -F 32 -n "EFI" "${partition_file_path}" >"/dev/null"
+    mmd -i "${partition_file_path}" "::/EFI" "::/EFI/BOOT"
+    mcopy -i "${partition_file_path}" "${efibootguard_folder_path}/bootaa64.efi" "::/EFI/BOOT/BOOTAA64.EFI"
+
+    declare slot
+    for slot in "a" "b"; do
+        partition_file_path="${partitions_folder_path}/config-${slot}"
+        create_partition "config-${slot}"
+        mkfs.fat -F 32 -n "CONFIG-${slot^^}" "${partition_file_path}" >"/dev/null"
+        mcopy -i "${partition_file_path}" \
+            "${efibootguard_folder_path}/config-${slot}/EFILABEL" \
+            "${efibootguard_folder_path}/config-${slot}/BGENV.DAT" \
+            "${boot_folder_path}/Image" \
+            "${boot_folder_path}/initramfs.img" \
+            "::/"
+
+        partition_file_path="${partitions_folder_path}/system-${slot}"
+        create_partition "system-${slot}"
+        mkfs.ext4 -q -L "system-${slot}" -d "${BUILD_FOLDER_PATH}/rootfs" "${partition_file_path}"
+    done
+
+    declare data_folder_path="${BUILD_FOLDER_PATH}/data"
+    rm -rf "${data_folder_path}"
+    install -d -m 755 "${data_folder_path}" "${data_folder_path}/app" "${data_folder_path}/system" "${data_folder_path}/system/journal"
+    create_partition "data"
+    # 4K blocks, even if it's small: it will be expanded on the first boot
+    mkfs.ext4 -q -b 4096 -L "data" -d "${data_folder_path}" "${partitions_folder_path}/data"
+
+    declare name start
+    while read -r name start; do
+        dd if="${partitions_folder_path}/${name}" of="${image_file_path}.part" \
+            bs="1M" oflag="seek_bytes" seek="$(( start * 512 ))" conv="notrunc,sparse" status="none"
+    done < <( sfdisk --json "${image_file_path}.part" | jq -r '.partitiontable.partitions[] | "\(.name) \(.start)"' )
+
+    rm -rf "${partitions_folder_path}"
+    mv "${image_file_path}.part" "${image_file_path}"
+    chown "${SUDO_UID}:${SUDO_GID}" "${image_file_path}"
+}
+
+create_partition()
+{
+    declare name="${1}"
+    declare size
+    size="$( sfdisk --json "${BUILD_FOLDER_PATH}/system.img.part" | jq --arg name "${name}" '.partitiontable.partitions[] | select(.name == $name).size' )"
+    truncate --size "$(( size * 512 ))" "${BUILD_FOLDER_PATH}/partitions/${name}"
+}
+
+log()
+{
+    echo "==> ${*}" >&2
+}
+
+die()
+{
+    echo "${*}" >&2
+    exit 1
 }
 
 main "${@}"

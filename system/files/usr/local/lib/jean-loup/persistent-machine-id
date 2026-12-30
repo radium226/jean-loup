@@ -1,0 +1,41 @@
+#!/bin/sh
+# Generates the machine ID on the first boot, then always uses the same one.
+# There are only a few commands in the initramfs: the ones used here are added by the initcpio hook.
+
+set -eu
+
+folder_path="/sysroot/data/system"
+file_path="${folder_path}/machine-id"
+
+is_valid()
+{
+    case "${1}" in
+        *[!0-9a-f]* ) return 1 ;;
+    esac
+    [ "${#1}" -eq 32 ]
+}
+
+machine_id=""
+if [ -e "${file_path}" ]; then
+    read -r machine_id <"${file_path}" || true
+fi
+
+if ! is_valid "${machine_id}"; then
+    read -r uuid </proc/sys/kernel/random/uuid
+    machine_id=""
+    while [ -n "${uuid}" ]; do
+        machine_id="${machine_id}${uuid%%-*}"
+        case "${uuid}" in
+            *-* ) uuid="${uuid#*-}" ;;
+            * ) uuid="" ;;
+        esac
+    done
+
+    mkdir -p "${folder_path}"
+    echo "${machine_id}" >"${file_path}.new"
+    sync
+    mv "${file_path}.new" "${file_path}"
+    sync
+fi
+
+echo "${machine_id}" >"/sysroot/etc/machine-id"
