@@ -8,14 +8,32 @@ mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run clean # Removes build/
 ```
 
-The first build takes at least 20 minutes, because the bootloaders are compiled with emulation. `build` is made of several tasks, and each of them only runs again when its files have changed:
+The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed:
 
-* `build:builder`: the ARM chroot with the compilers
-* `build:u-boot` and `build:efibootguard`: the bootloaders
+* `build:u-boot` and `build:efibootguard`: the bootloaders, which are cross-compiled on the host
 * `build:rootfs`: the packages and their customization
 * `build:image`: the disk image
 
 A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
+
+## Cache
+
+The packages and the sources of the bootloaders are kept outside of `build/`, so `clean` doesn't remove them. By default, they are in `.cache` at the root of the repository.
+
+To use another folder, set its absolute path in `mise.local.toml`, which is not committed:
+
+```toml
+[env]
+CACHE_FOLDER_PATH = "/path/to/cache"
+```
+
+mise also reads this file from the parent folders. So, when it's next to the worktrees, all of them share the same cache.
+
+The signatures of the packages and the checksums of the sources are always checked, even when they come from the cache. Several builds can use it at the same time.
+
+`mise run build --cache=no` ignores the cache and downloads everything again, in `build/no-cache`. mise then warns that some outputs have not been generated: this is how these tasks are never skipped.
+
+## Login
 
 The login is `root` with `root` as the password: this has to change before there is any network.
 
@@ -27,7 +45,26 @@ Ansible and jq are installed by mise, with the versions of [`mise.toml`](./mise.
 
 The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch Linux, the following packages are needed:
 
-`arch-install-scripts` `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
+* For the image: `arch-install-scripts` `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
+* For the bootloaders: `aarch64-linux-gnu-gcc` `autoconf-archive` `base-devel` `bc` `pciutils` `python` `python-pyelftools` `python-setuptools` `swig`
+
+### ARM emulation
+
+`build:rootfs` runs ARM programs on the host: the kernel (`binfmt_misc`) gives them to `qemu-aarch64-static`. `qemu-user-static-binfmt` contains its configuration, which is loaded when the package is installed, then at each boot by `systemd-binfmt.service`. So there is normally nothing to configure.
+
+To check it:
+
+```bash
+cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+```
+
+* The first line has to be `enabled`
+* `interpreter` has to be `/usr/bin/qemu-aarch64-static`: the static version, because the libraries of the host don't exist in the chroot
+* `flags` has to contain `F`: the kernel opens QEMU once and for all, so it's also found from the chroot, where it's not installed
+
+If the file doesn't exist, or after a change of the configuration: `sudo systemctl restart systemd-binfmt.service`.
+
+If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binfmt.d`: it replaces the one of the package, which is in `/usr/lib/binfmt.d`.
 
 ## Boot
 
@@ -49,7 +86,7 @@ The other tools depend on the host, and `build` and `clean` use `sudo`. On Arch 
 * [`partitions.sfdisk`](./partitions.sfdisk): the partitions of the image
 * [`packages.txt`](./packages.txt): the packages of the system
 * [`ansible`](./ansible/): the playbook which customizes the system once its packages are installed
-* [`scripts`](./scripts/): what runs in the ARM chroot, to compile the bootloaders
+* [`scripts`](./scripts/): what is shared by the build tasks
 
 The system is mounted read-only with an overlay in memory, so only what is written in `/data` is kept after a reboot:
 

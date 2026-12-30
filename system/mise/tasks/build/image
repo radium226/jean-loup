@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Assemble the disk image"
-#MISE depends=["build:efibootguard", "build:rootfs"]
+#MISE depends=["build:efibootguard --cache={{usage.cache}}", "build:rootfs --cache={{usage.cache}}"]
 #MISE sources=["mise/tasks/build/image", "scripts/commons", "partitions.sfdisk", "build/rootfs.ready", "build/bootloaders/efibootguard/output/**/*"]
 #MISE outputs=["build/system.img"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
 set -euEo pipefail
 
@@ -12,6 +13,9 @@ source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
 main()
 {
     enter_namespace
+    lock_output "shared" "efibootguard"
+    lock_output "shared" "rootfs"
+    lock_output "exclusive" "image"
 
     log "Building the disk image... "
     declare partitions_folder_path="${BUILD_FOLDER_PATH}/partitions"

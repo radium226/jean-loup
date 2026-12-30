@@ -5,3 +5,5 @@ jq = "1.8.2"
 
 # These ones can't be installed by mise, so they have to come from the host:
 # arch-install-scripts, dosfstools, e2fsprogs, mtools, qemu, sudo and util-linux
+# And to cross-compile the bootloaders:
+# aarch64-linux-gnu-gcc, autoconf-archive, base-devel, bc, pciutils, python (with pyelftools and setuptools) and swig

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Install the packages and customize the system with Ansible"
 #MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "ansible/**/*"]
-#MISE outputs=["build/rootfs.ready"]
+#MISE outputs=["build/rootfs.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 
 set -euEo pipefail
 
@@ -10,7 +12,10 @@ source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
 
 main()
 {
+    # As the user, so that the folders of the cache don't belong to root
+    [[ "${INSIDE_NAMESPACE:-}" == "true" ]] || setup_cache "rootfs"
     enter_namespace
+    lock_output "exclusive" "rootfs"
 
     setup_pacman
 

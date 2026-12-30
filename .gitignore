@@ -2,6 +2,12 @@
 /app/dist/
 /system/build/
 
+# Downloads (see system/README.md)
+/.cache/
+
+# Local settings of mise
+mise.local.toml
+
 # Python
 .venv/
 __pycache__/

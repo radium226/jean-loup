@@ -14,10 +14,13 @@ main()
         exit 1
     fi
 
-    if [[ -e "${build_folder_path}/.lock" ]] && ! sudo flock --nonblock "${build_folder_path}/.lock" true; then
-        echo "A build is running! " >&2
-        exit 1
-    fi
+    declare lock_file_path
+    for lock_file_path in "${build_folder_path}/locks/"*; do
+        if [[ -e "${lock_file_path}" ]] && ! flock --nonblock "${lock_file_path}" true; then
+            echo "A build is running! " >&2
+            exit 1
+        fi
+    done
 
     sudo rm -rf --one-file-system "${build_folder_path}"
 }

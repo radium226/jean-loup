@@ -5,8 +5,13 @@ set -euEo pipefail
 
 declare SYSTEM_FOLDER_PATH
 SYSTEM_FOLDER_PATH="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
+cd "${SYSTEM_FOLDER_PATH}"
 
 declare BUILD_FOLDER_PATH="${SYSTEM_FOLDER_PATH}/build"
+
+# The compilers of the bootloaders run on the host, not in an emulated system
+# shellcheck disable=SC2034
+declare CROSS_COMPILE="aarch64-linux-gnu-"
 
 # See https://archlinuxarm.org/about/package-signing
 declare ARCH_LINUX_ARM_KEY="68B3537F39A313B3E574D06777193F152BDBE6A6"
@@ -14,30 +19,75 @@ declare ARCH_LINUX_ARM_KEY="68B3537F39A313B3E574D06777193F152BDBE6A6"
 # Only used inside the mount namespace
 declare GNUPG_FOLDER_PATH="/mnt"
 
+# Where the downloads are kept. It's outside of build/, so that `clean` doesn't remove them.
+# CACHE_FOLDER_PATH can be set in mise.local.toml. With --cache=no, the task has its own empty cache instead.
+setup_cache()
+{
+    declare task_name="${1}"
+
+    if [[ "${usage_cache:-yes}" == "no" ]]; then
+        CACHE_FOLDER_PATH="${BUILD_FOLDER_PATH}/no-cache/${task_name}"
+        rm -rf "${CACHE_FOLDER_PATH}"
+    else
+        CACHE_FOLDER_PATH="${CACHE_FOLDER_PATH:-${SYSTEM_FOLDER_PATH%/*}/.cache}"
+    fi
+    mkdir -p "${CACHE_FOLDER_PATH}/pacman"
+    export CACHE_FOLDER_PATH
+}
+
 # Run the current task again as root, with its own mounts
 enter_namespace()
 {
-    cd "${SYSTEM_FOLDER_PATH}"
+    [[ "${INSIDE_NAMESPACE:-}" != "true" ]] || return 0
 
-    if [[ "${INSIDE_NAMESPACE:-}" != "true" ]]; then
-        [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
-        mkdir -p "${BUILD_FOLDER_PATH}"
-        # Every mount is private to this namespace: they all vanish with it, even if the task is interrupted
-        # sudo resets PATH, but the tools installed by mise are needed
-        exec sudo env "PATH=${PATH}" "INSIDE_NAMESPACE=true" \
-            unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
-                "$( realpath "${0}" )"
-    fi
+    [[ -e "/proc/sys/fs/binfmt_misc/qemu-aarch64" ]] || die "ARM emulation is not enabled (see qemu-user-static-binfmt)! "
+    mkdir -p "${BUILD_FOLDER_PATH}/locks" # As the user, because some tasks don't run as root
+    # Every mount is private to this namespace: they all vanish with it, even if the task is interrupted
+    # sudo resets PATH, but the tools installed by mise are needed
+    exec sudo env "PATH=${PATH}" "INSIDE_NAMESPACE=true" "CACHE_FOLDER_PATH=${CACHE_FOLDER_PATH:-}" \
+        unshare --mount --propagation "private" --pid --fork --kill-child --mount-proc \
+            "$( realpath "${0}" )"
+}
 
-    # mise runs the tasks in parallel, but they share the builder and the cache of pacman
-    exec 9>"${BUILD_FOLDER_PATH}/.lock"
-    flock 9
+# Hold a lock ("exclusive" to write, "shared" to read) until the end of the task, or until unlock is called.
+# The file is only opened to be read, because it can belong to root or to the user.
+lock()
+{
+    declare mode="${1}" file_path="${2}"
+    [[ -e "${file_path}" ]] || touch "${file_path}"
+    exec {LOCK_FD}<"${file_path}"
+    flock "--${mode}" "${LOCK_FD}"
+}
+
+# Release the last lock
+unlock()
+{
+    exec {LOCK_FD}<&-
+}
+
+# Each output of the build has its own lock, so that the tasks can run in parallel
+lock_output()
+{
+    declare mode="${1}" name="${2}"
+    mkdir -p "${BUILD_FOLDER_PATH}/locks"
+    lock "${mode}" "${BUILD_FOLDER_PATH}/locks/${name}"
 }
 
 setup_pacman()
 {
-    mkdir -p "${BUILD_FOLDER_PATH}/cache/pacman"
-    sed -e "s,@BUILD_FOLDER_PATH@,${BUILD_FOLDER_PATH},g" "./pacman.conf" >"${BUILD_FOLDER_PATH}/pacman.conf"
+    # The packages are downloaded in the cache, then only read from it: if something is missing
+    # when they are installed, it goes to the first folder, which is not shared
+    declare extra_folder_path="${BUILD_FOLDER_PATH}/pacman"
+    rm -rf "${extra_folder_path}"
+    mkdir -p "${extra_folder_path}"
+
+    # The Ansible playbook generates the initramfs, so pacman doesn't have to
+    declare hooks_folder_path="${BUILD_FOLDER_PATH}/hooks"
+    mkdir -p "${hooks_folder_path}"
+    ln -sfn "/dev/null" "${hooks_folder_path}/90-mkinitcpio-install.hook"
+
+    sed -e "s,@HOOKS_FOLDER_PATH@,${hooks_folder_path},g" -e "s,@CACHE_DIRS@,${CACHE_FOLDER_PATH}/pacman,g" "./pacman.conf" >"${BUILD_FOLDER_PATH}/pacman-download.conf"
+    sed -e "s,@HOOKS_FOLDER_PATH@,${hooks_folder_path},g" -e "s,@CACHE_DIRS@,${extra_folder_path} ${CACHE_FOLDER_PATH}/pacman,g" "./pacman.conf" >"${BUILD_FOLDER_PATH}/pacman-install.conf"
 
     # The path of the socket of gpg-agent can't be longer than ~100 characters, so let's use a short one
     mkdir -p "${BUILD_FOLDER_PATH}/gnupg"
@@ -62,41 +112,47 @@ install_packages()
     declare -a package_names
     mapfile -t package_names <"${packages_file_path}"
 
-    mkdir -p "${rootfs_folder_path}"
+    mkdir -p "${rootfs_folder_path}/var/lib/pacman"
     mount --bind "${rootfs_folder_path}" "${rootfs_folder_path}" # arch-chroot wants a mount point
-    pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
+
+    # The other worktrees use the same cache, but only the download has to wait for them
+    log "Downloading the packages which are not in ${CACHE_FOLDER_PATH}... "
+    lock "exclusive" "${CACHE_FOLDER_PATH}/.lock"
+    pacman --config "${BUILD_FOLDER_PATH}/pacman-download.conf" \
+        --root "${rootfs_folder_path}" --dbpath "${rootfs_folder_path}/var/lib/pacman" \
+        --disable-sandbox --noconfirm -Syw "${package_names[@]}" {LOCK_FD}<&- # Nothing left in the background may keep the lock
+    unlock
+
+    pacstrap -c -G -M -C "${BUILD_FOLDER_PATH}/pacman-install.conf" "${rootfs_folder_path}" "${package_names[@]}" --needed
 }
 
-# Compile a bootloader in the ARM chroot of the builder, with scripts/build-<name>
-compile_bootloader()
+# Download an archive (unless it's in the cache), check it, and extract it
+fetch_source()
 {
-    declare name="${1}" url="${2}" sha256="${3}"
-    shift 3
-    declare -a config_file_paths=("${@}")
+    declare name="${1}" url="${2}" sha256="${3}" folder_path="${4}"
 
-    declare folder_path="${BUILD_FOLDER_PATH}/bootloaders/${name}"
-
-    log "Building ${name}... "
-    rm -rf --one-file-system "${folder_path}"
-    mkdir -p "${folder_path}/source" "${folder_path}/output"
-    [[ "${#config_file_paths[@]}" -eq 0 ]] || cp "${config_file_paths[@]}" "${folder_path}/"
-
-    declare archive_file_path="${BUILD_FOLDER_PATH}/cache/${name}-${sha256::12}.tar.gz"
-    if [[ ! -f "${archive_file_path}" ]]; then
-        curl -fsSL --retry 3 -o "${archive_file_path}.part" "${url}"
-        mv "${archive_file_path}.part" "${archive_file_path}"
+    declare archive_file_path="${CACHE_FOLDER_PATH}/${name}-${sha256::12}.tar.gz"
+    if ! is_valid_archive "${archive_file_path}" "${sha256}"; then
+        log "Downloading ${name}... "
+        # Without any lock: each download has its own file, and mv is atomic
+        declare part_file_path
+        part_file_path="$( mktemp "${archive_file_path}.XXXXXX" )"
+        if ! curl -fsSL --retry 3 -o "${part_file_path}" "${url}" || ! is_valid_archive "${part_file_path}" "${sha256}"; then
+            rm -f "${part_file_path}"
+            die "Unable to download ${url}, or its checksum is wrong! "
+        fi
+        chmod 644 "${part_file_path}"
+        mv -f "${part_file_path}" "${archive_file_path}"
     fi
-    echo "${sha256}  ${archive_file_path}" | sha256sum --check --quiet
-    tar -xzf "${archive_file_path}" --strip-components=1 --no-same-owner -C "${folder_path}/source"
 
-    declare builder_folder_path="${BUILD_FOLDER_PATH}/builder"
-    mount --bind "${builder_folder_path}" "${builder_folder_path}" # arch-chroot wants a mount point
-    install -Dm755 "./scripts/build-${name}" "${builder_folder_path}/usr/local/bin/build-${name}"
-    mkdir -p "${builder_folder_path}/work"
-    mount --bind "${folder_path}" "${builder_folder_path}/work"
-    arch-chroot "${builder_folder_path}" "build-${name}"
-    umount "${builder_folder_path}/work"
-    umount "${builder_folder_path}"
+    mkdir -p "${folder_path}"
+    tar -xzf "${archive_file_path}" --strip-components=1 -C "${folder_path}"
+}
+
+is_valid_archive()
+{
+    declare file_path="${1}" sha256="${2}"
+    [[ -f "${file_path}" ]] && sha256sum --check --status <<<"${sha256}  ${file_path}"
 }
 
 log()
