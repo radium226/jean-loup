@@ -1,3 +1,11 @@
-# The tools needed by the subprojects are in their own mise.toml
+min_version = "2026.12.0"
+
+# Every task has a name which works from anywhere, like //system:build
+monorepo_root = true
+
+[monorepo]
+config_roots = ["app", "system"]
+
+# Also available in the projects, which have their own tools in their own mise.toml
 [tools]
 shellcheck = "0.11.0"
