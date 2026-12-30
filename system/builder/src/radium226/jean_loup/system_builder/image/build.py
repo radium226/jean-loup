@@ -1,0 +1,103 @@
+import os
+import shutil
+from pathlib import Path
+
+from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
+from radium226.jean_loup.system_builder.image.filesystems import create_ext4, create_fat
+from radium226.jean_loup.system_builder.image.partitions import copy_partition, create_partitions
+from radium226.jean_loup.system_builder.locks import exclusive_lock, shared_lock
+from radium226.jean_loup.system_builder.shell import log
+from radium226.jean_loup.system_builder.slots import SLOTS, Slot
+
+IMAGE_SIZE = 4900 * 1024 * 1024
+
+# What the system expects to find in /data
+DATA_FOLDER_NAMES = ("app", "system", "system/journal")
+
+
+def build_image(build_folder: BuildFolder) -> None:
+    """Assemble the disk image. It has to run in a namespace, because its files belong to several users."""
+    with (
+        shared_lock(build_folder.lock_file_path(Step.EFIBOOTGUARD)),
+        shared_lock(build_folder.lock_file_path(Step.ROOTFS)),
+        exclusive_lock(build_folder.lock_file_path(Step.IMAGE)),
+    ):
+        log("Building the disk image...")
+        partitions_folder_path = build_folder.partitions_folder_path
+        shutil.rmtree(partitions_folder_path, ignore_errors=True)
+        partitions_folder_path.mkdir()
+        build_folder.image_file_path.unlink(missing_ok=True)
+        # It only contains what is different from the previous image
+        build_folder.disk_file_path.unlink(missing_ok=True)
+
+        # The image only gets its name once it's complete
+        part_file_path = build_folder.image_file_path.with_suffix(".img.part")
+        _create_sparse_file(part_file_path, IMAGE_SIZE)
+        partitions = create_partitions(part_file_path)
+        for partition in partitions:
+            _create_sparse_file(partitions_folder_path / partition.name, partition.size)
+
+        _fill_efi_partition(build_folder)
+        for slot in SLOTS:
+            _fill_config_partition(build_folder, slot)
+            _fill_system_partition(build_folder, slot)
+        _fill_data_partition(build_folder)
+
+        for partition in partitions:
+            copy_partition(partitions_folder_path / partition.name, part_file_path, partition)
+        part_file_path.rename(build_folder.image_file_path)
+        shutil.rmtree(partitions_folder_path)
+        log(f"The image is ready: {build_folder.image_file_path}")
+
+
+def _create_sparse_file(file_path: Path, size: int) -> None:
+    file_path.unlink(missing_ok=True)
+    file_path.touch()
+    os.truncate(file_path, size)
+
+
+def _fill_efi_partition(build_folder: BuildFolder) -> None:
+    """Contains EFI Boot Guard, where U-Boot looks for it."""
+    create_fat(
+        build_folder.partitions_folder_path / "efi",
+        label="EFI",
+        files={"EFI/BOOT/BOOTAA64.EFI": build_folder.efibootguard_file_path},
+    )
+
+
+def _fill_config_partition(build_folder: BuildFolder, slot: Slot) -> None:
+    """Contains what EFI Boot Guard needs to boot the slot."""
+    slot_config_folder_path = build_folder.slot_config_folder_path(slot)
+    create_fat(
+        build_folder.partitions_folder_path / slot.config_partition_name,
+        label=slot.config_label,
+        files={
+            "EFILABEL": slot_config_folder_path / "EFILABEL",
+            "BGENV.DAT": slot_config_folder_path / "BGENV.DAT",
+            "Image": build_folder.kernel_file_path,
+            "initramfs.img": build_folder.initramfs_file_path,
+        },
+    )
+
+
+def _fill_system_partition(build_folder: BuildFolder, slot: Slot) -> None:
+    create_ext4(
+        build_folder.partitions_folder_path / slot.system_partition_name,
+        label=slot.system_partition_name,
+        content_folder_path=build_folder.rootfs_folder_path,
+    )
+
+
+def _fill_data_partition(build_folder: BuildFolder) -> None:
+    content_folder_path = build_folder.partitions_folder_path / "data-content"
+    content_folder_path.mkdir()
+    for name in DATA_FOLDER_NAMES:
+        (content_folder_path / name).mkdir()
+
+    create_ext4(
+        build_folder.partitions_folder_path / "data",
+        "data",
+        content_folder_path,
+        # 4K blocks, even if it's small: it will be expanded on the first boot
+        *("-b", "4096"),
+    )

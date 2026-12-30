@@ -8,6 +8,9 @@ from click import Path as PathType
 from radium226.jean_loup.system_builder.bootloaders import build_efibootguard, build_u_boot
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
+from radium226.jean_loup.system_builder.image import build_image
+from radium226.jean_loup.system_builder.namespace import enter_namespace
+from radium226.jean_loup.system_builder.rootfs import build_rootfs
 
 
 @group()
@@ -63,3 +66,19 @@ def u_boot(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
 def efibootguard(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
     """Cross-compile EFI Boot Guard, and configure the slots."""
     build_efibootguard(build_folder, download_cache)
+
+
+@build.command("rootfs")
+@with_download_cache(Step.ROOTFS)
+def rootfs(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
+    """Install the packages and customize the system."""
+    enter_namespace()
+    build_rootfs(build_folder, download_cache)
+
+
+@build.command("image")
+@pass_obj
+def image(build_folder: BuildFolder) -> None:
+    """Assemble the disk image."""
+    enter_namespace()
+    build_image(build_folder)

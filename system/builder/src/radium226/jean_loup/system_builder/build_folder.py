@@ -57,7 +57,36 @@ class BuildFolder:
         """What EFI Boot Guard needs to boot the slot."""
         return self.efibootguard_folder_path / "output" / slot.config_partition_name
 
+    # Root filesystem
+
+    @property
+    def pacman_folder_path(self) -> Path:
+        """What pacman needs to install the packages from the host."""
+        return self.path / "pacman"
+
+    @property
+    def rootfs_folder_path(self) -> Path:
+        return self.path / "rootfs"
+
+    @property
+    def rootfs_ready_file_path(self) -> Path:
+        """Only exists when the root filesystem is complete. mise can't watch all of its files."""
+        return self.path / "rootfs.ready"
+
+    @property
+    def kernel_file_path(self) -> Path:
+        return self.path / "boot/Image"
+
+    @property
+    def initramfs_file_path(self) -> Path:
+        return self.path / "boot/initramfs.img"
+
     # Image
+
+    @property
+    def partitions_folder_path(self) -> Path:
+        """The content of each partition, before they are put together in the image."""
+        return self.path / "partitions"
 
     @property
     def image_file_path(self) -> Path:

@@ -1,60 +1,16 @@
 #!/usr/bin/env bash
 #MISE description="Install the packages and customize the system with pyinfra"
 #MISE depends=["build:efibootguard --cache={{usage.cache}}"]
-#MISE sources=["mise/tasks/build/rootfs", "scripts/commons", "pacman.conf", "archlinuxarm.gpg", "packages.txt", "mise.toml", "customization/**/*", "build/bootloaders/efibootguard/output/bg_setenv"]
+#MISE sources=[
+#MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/*",
+#MISE   "builder/src/radium226/jean_loup/system_builder/customization/**/*",
+#MISE   "!builder/src/radium226/jean_loup/system_builder/**/__pycache__/**",
+#MISE   "builder/uv.lock",
+#MISE   "build/bootloaders/efibootguard/output/bg_setenv",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 #MISE outputs=["build/rootfs.ready{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
-# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 
-set -euEo pipefail
-
-# shellcheck source=SCRIPTDIR/../../../scripts/commons
-source "$( dirname "${BASH_SOURCE[0]}" )/../../../scripts/commons"
-
-declare PYINFRA_VERSION="3.12.0"
-
-main()
-{
-    # As the user, so that the folders of the cache don't belong to root
-    [[ "${INSIDE_NAMESPACE:-}" == "true" ]] || setup_cache "rootfs"
-    enter_namespace
-    lock_output "shared" "efibootguard"
-    lock_output "exclusive" "rootfs"
-
-    setup_pacman
-
-    log "Building the root filesystem... "
-    rm -f "${BUILD_FOLDER_PATH}/rootfs.ready"
-    declare rootfs_folder_path="${BUILD_FOLDER_PATH}/rootfs"
-    rm -rf --one-file-system "${rootfs_folder_path}"
-    mkdir -p "${rootfs_folder_path}"
-
-    install_packages "${rootfs_folder_path}" "./packages.txt"
-
-    log "Customizing the root filesystem... "
-    mount_api_filesystems "${rootfs_folder_path}"
-    # To resolve names from the chroot
-    mount --bind "/etc/resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
-    # Python would write its cache next to the sources
-    PYTHONDONTWRITEBYTECODE=1 uvx "pyinfra@${PYINFRA_VERSION}" --yes --chdir "./customization" "@chroot/${rootfs_folder_path}" "deploy.py"
-    umount "${rootfs_folder_path}/etc/resolv.conf"
-    umount_api_filesystems "${rootfs_folder_path}"
-    # Not in the customization, because the one of the host was mounted there
-    ln -sfn "../run/systemd/resolve/stub-resolv.conf" "${rootfs_folder_path}/etc/resolv.conf"
-
-    # The kernel and its initramfs are on the config partitions
-    declare boot_folder_path="${BUILD_FOLDER_PATH}/boot"
-    rm -rf "${boot_folder_path}"
-    mkdir -p "${boot_folder_path}"
-    cp "${rootfs_folder_path}/boot/Image" "${boot_folder_path}/Image"
-    cp "${rootfs_folder_path}/boot/initramfs-linux.img" "${boot_folder_path}/initramfs.img"
-    find "${rootfs_folder_path}/boot" -mindepth 1 -delete
-
-    # Otherwise, systemd thinks at each boot that /usr has just been updated
-    touch "${rootfs_folder_path}/usr"
-    touch -r "${rootfs_folder_path}/usr" "${rootfs_folder_path}/etc/.updated" "${rootfs_folder_path}/var/.updated"
-
-    date --iso-8601="ns" >"${BUILD_FOLDER_PATH}/rootfs.ready"
-}
-
-main "${@}"
+exec uv run --locked --project "./builder" jean-loup-system-builder build rootfs --cache="${usage_cache?}"

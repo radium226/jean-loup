@@ -31,7 +31,9 @@ def is_locked(file_path: Path) -> bool:
 @contextmanager
 def _lock(file_path: Path, operation: int) -> Generator[None]:
     file_path.parent.mkdir(parents=True, exist_ok=True)
-    file_path.touch()
+    # Only opened to be read, because the file can belong to another user
+    if not file_path.exists():
+        file_path.touch()
     # Python doesn't give the file to the programs it runs, so none of them can keep the lock
     with file_path.open() as file:
         fcntl.flock(file, operation)
