@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Remove what build created"
+
+set -euEo pipefail
+
+main()
+{
+    rm -rf "./build"
+}
+
+main "${@}"

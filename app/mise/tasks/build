@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Build the wheel and the sdist in dist/"
+
+set -euEo pipefail
+
+main()
+{
+    uv build --out-dir "./dist"
+}
+
+main "${@}"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Build all the subprojects"
+
+set -euEo pipefail
+
+declare -a SUBPROJECT_NAMES
+SUBPROJECT_NAMES=("app" "system")
+
+main()
+{
+    declare subproject_name
+    for subproject_name in "${SUBPROJECT_NAMES[@]}"; do
+        mise --cd "${MISE_PROJECT_ROOT}/${subproject_name}" run "build"
+    done
+}
+
+main "${@}"

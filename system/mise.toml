@@ -1,0 +1,2 @@
+# The system is built with tools coming from the host (pacstrap, etc.)
+[tools]

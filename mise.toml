@@ -1,0 +1,2 @@
+# The root tasks only call the ones of the subprojects, which declare the tools they need
+[tools]

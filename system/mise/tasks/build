@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Build the system (not implemented yet)"
+
+set -euEo pipefail
+
+main()
+{
+    echo "Building the system is not implemented yet! " >&2
+}
+
+main "${@}"
