@@ -1,2 +1,3 @@
-# The root tasks only call the ones of the subprojects, which declare the tools they need
+# The tools needed by the subprojects are in their own mise.toml
 [tools]
+shellcheck = "0.11.0"

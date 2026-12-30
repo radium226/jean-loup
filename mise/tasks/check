@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Run shellcheck on the mise tasks of all the projects"
+
+set -euEo pipefail
+
+main()
+{
+    # Not MISE_PROJECT_ROOT, because this task can also be called from a subproject
+    cd "$( dirname "${BASH_SOURCE[0]}" )/../.."
+
+    shellcheck "./mise/tasks/"* "./"*"/mise/tasks/"*
+}
+
+main "${@}"

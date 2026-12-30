@@ -13,6 +13,7 @@ The project uses [mise](https://mise.jdx.dev/). Each subproject has its own `mis
 
 ```bash
 mise trust --all  # Only needed once
+mise run check # Run shellcheck on the tasks
 mise run build
 mise run clean
 ```
