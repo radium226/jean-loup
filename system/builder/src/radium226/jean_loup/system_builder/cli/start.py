@@ -1,4 +1,4 @@
-from click import UNPROCESSED, argument, command, option, pass_obj
+from click import INT, UNPROCESSED, argument, command, option, pass_obj
 
 from radium226.jean_loup.system_builder.build_folder import BuildFolder
 from radium226.jean_loup.system_builder.machine import DEFAULT_DISK_SIZE, create_disk, qemu_command
@@ -14,9 +14,16 @@ from radium226.jean_loup.system_builder.shell import BuildError, replace_process
     show_envvar=True,
     help="The size of the disk, when it's created.",
 )
+@option(
+    "--website-port",
+    type=INT,
+    default=8080,
+    show_default=True,
+    help="Where the website of the application can be opened: http://localhost:<port>.",
+)
 @argument("qemu_args", nargs=-1, type=UNPROCESSED)
 @pass_obj
-def start(build_folder: BuildFolder, disk_size: str, qemu_args: tuple[str, ...]) -> None:
+def start(build_folder: BuildFolder, disk_size: str, website_port: int, qemu_args: tuple[str, ...]) -> None:
     """Boot the system in QEMU, on the serial console (Ctrl-A X to quit).
 
     The other arguments are given to QEMU. The changes are kept until the next build.
@@ -27,4 +34,5 @@ def start(build_folder: BuildFolder, disk_size: str, qemu_args: tuple[str, ...])
     if not build_folder.disk_file_path.exists():
         create_disk(build_folder.disk_file_path, build_folder.image_file_path, disk_size)
 
-    replace_process(*qemu_command(build_folder.u_boot_file_path, build_folder.disk_file_path), *qemu_args)
+    qemu = qemu_command(build_folder.u_boot_file_path, build_folder.disk_file_path, website_port)
+    replace_process(*qemu, *qemu_args)

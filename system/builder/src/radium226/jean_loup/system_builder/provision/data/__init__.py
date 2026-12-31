@@ -6,7 +6,7 @@ The settings are also on their own partition, but the machine only reads them.
 from pathlib import Path
 
 from pyinfra.api.deploy import deploy
-from pyinfra.operations import files
+from pyinfra.operations import files, server
 
 from radium226.jean_loup.system_builder.provision.operations import copy_file, create_folder, write_file
 
@@ -31,6 +31,8 @@ def _mount_data() -> None:
 
 def _mount_settings() -> None:
     create_folder("/settings")
+    copy_file(FOLDER_PATH / "settings.service", "/etc/systemd/system/settings.service")
+    server.shell(name="Mount the settings", commands="systemctl enable settings.service")
 
 
 def _keep_logs() -> None:

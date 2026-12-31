@@ -1,0 +1,14 @@
+[Unit]
+Description=Settings partition
+Wants=dev-disk-by\x2dpartlabel-settings.device
+After=dev-disk-by\x2dpartlabel-settings.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# With "-", and not in fstab: if the partition is damaged, nothing fails, which would cancel an upgrade.
+# The settings contain passwords, and FAT has no owners
+ExecStart=-/usr/bin/mount --types vfat --options ro,umask=0077 /dev/disk/by-partlabel/settings /settings
+
+[Install]
+WantedBy=multi-user.target
