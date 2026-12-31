@@ -5,12 +5,13 @@ from pathlib import Path
 
 
 class Step(StrEnum):
-    """The steps of the build, which can run in parallel."""
+    """The steps of the build, which can run in parallel. The layers of the root filesystem have their own locks."""
 
-    ROOTFS = "rootfs"
-    IMAGE = "image"
     PACKAGE_CHROOT = "package-chroot"
     PACKAGE = "package"
+    INSTALL_PACKAGES = "install-packages"
+    INSTALL_APP = "install-app"
+    IMAGE = "image"
 
 
 @dataclass(frozen=True)
@@ -67,12 +68,27 @@ class BuildFolder:
 
     @property
     def rootfs_folder_path(self) -> Path:
+        """Contains the layers, whose names are the ones of the Layer enum."""
         return self.path / "rootfs"
 
+    def layer_folder_path(self, layer: str) -> Path:
+        return self.rootfs_folder_path / layer
+
+    def layer_overlay_folder_path(self, layer: str) -> Path:
+        """Only for the kernel, when the layer is built."""
+        return self.rootfs_folder_path / f"{layer}.overlay"
+
+    def layer_ready_file_path(self, layer: str) -> Path:
+        """Only exists when the layer is complete. mise can't watch all of its files."""
+        return self.rootfs_folder_path / f"{layer}.ready"
+
+    def layer_lock_file_path(self, layer: str) -> Path:
+        return self.lock_file_path(f"rootfs-{layer}")
+
     @property
-    def rootfs_ready_file_path(self) -> Path:
-        """Only exists when the root filesystem is complete. mise can't watch all of its files."""
-        return self.path / "rootfs.ready"
+    def rootfs_mount_folder_path(self) -> Path:
+        """Shows the layers as only one folder, but only for the build which has mounted them."""
+        return self.rootfs_folder_path / "mounted"
 
     @property
     def kernel_file_path(self) -> Path:

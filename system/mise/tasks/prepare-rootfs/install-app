@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Install the package of the application"
+#MISE depends=["prepare-rootfs:provision --cache={{usage.cache}}"]
+#MISE sources=[
+#MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/app.py",
+#MISE   "../packages/build/repository/jean-loup-*.pkg.tar.*",
+#MISE   "build/rootfs/provision.ready",
+#MISE ]
+#MISE outputs=["build/rootfs/app.ready"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
+
+exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-app --cache="${usage_cache?}"

@@ -11,4 +11,4 @@
 #MISE outputs=["build/jean-loup.ready{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "../system/builder" jean-loup-system-builder build package "./jean-loup" --source-file "../app/dist/radium226_jean_loup-"*".tar.gz" --cache="${usage_cache?}"
+exec uv run --locked --project "../system/builder" jean-loup-system-builder build-package "./jean-loup" --source-file "../app/dist/radium226_jean_loup-"*".tar.gz" --cache="${usage_cache?}"

@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-#MISE description="Build the disk image of the system in build/"
-#MISE depends=["build:image --cache={{usage.cache}}"]
+#MISE description="Build the layers of the root filesystem"
+#MISE depends=["prepare-rootfs:install-app --cache={{usage.cache}}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }

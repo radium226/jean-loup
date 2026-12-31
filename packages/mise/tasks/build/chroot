@@ -8,4 +8,4 @@
 #MISE outputs=["build/chroot.ready{% if usage.cache == 'no' %}.never{% endif %}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "../system/builder" jean-loup-system-builder build package-chroot --cache="${usage_cache?}"
+exec uv run --locked --project "../system/builder" jean-loup-system-builder build-package-chroot --cache="${usage_cache?}"

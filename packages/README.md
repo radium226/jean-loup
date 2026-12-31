@@ -48,7 +48,7 @@ The packages which don't need each other are built at the same time. Everything,
 Without `distcc`, or if both compilers don't have the same major version, everything is compiled with the emulation. To force it:
 
 ```bash
-uv run --project ../system/builder jean-loup-system-builder build package ./rpicam-apps --distcc no
+uv run --project ../system/builder jean-loup-system-builder build-package ./rpicam-apps --distcc no
 ```
 
 ## Which libcamera?

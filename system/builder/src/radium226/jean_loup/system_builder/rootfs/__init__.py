@@ -1,5 +1,14 @@
-"""The root filesystem: the packages of Arch Linux ARM, and how they are configured."""
+"""The root filesystem, which is built in layers."""
 
-from .build import build_rootfs
+from .app import install_app, read_dependency_names
+from .layers import mounted_rootfs
+from .packages import install_packages
+from .provision import provision_rootfs
 
-__all__ = ["build_rootfs"]
+__all__ = [
+    "install_app",
+    "install_packages",
+    "mounted_rootfs",
+    "provision_rootfs",
+    "read_dependency_names",
+]

@@ -14,12 +14,33 @@ There are two Python projects:
 * [`builder`](./builder/) builds the image and starts it: see [its organization](#builder)
 * [`tests`](./tests/) contains the tests in QEMU, and uses the builder to start the machines
 
-The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed. They only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`):
+## Layers
 
-* `build:rootfs`: the packages, and what is provisioned. It also needs [our own packages](../packages/), which are built first
-* `build:image`: the disk image, with its bootloaders and the configuration of the slots
+The slowest part is the root filesystem, because its ARM programs are emulated. So it's built in layers, and `build` only runs the tasks whose files have changed:
 
-A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
+```
+build
+├── prepare-rootfs
+│   ├── prepare-rootfs:install-packages
+│   ├── prepare-rootfs:provision
+│   └── prepare-rootfs:install-app
+└── build-image
+```
+
+| Task | What it does | Time |
+| --- | --- | --- |
+| `prepare-rootfs:install-packages` | Installs the packages of Arch Linux ARM, [our own ones](../packages/), and the dependencies of the application | @@packages |
+| `prepare-rootfs:provision` | Configures the system with pyinfra, see [below](#provision) | @@provision |
+| `prepare-rootfs:install-app` | Installs the [`jean-loup`](../packages/jean-loup/PKGBUILD) package | @@app |
+| `build-image` | Puts the layers together in the disk image, with the bootloaders and the configuration of the slots | @@image |
+
+Each layer is a folder of `build/rootfs`, which only contains what is different from the ones below, thanks to [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html). When a layer is built again, the ones above are too: they always start from nothing, so the result is the same as with a full build.
+
+The application comes with everything it needs in its package: pyinfra knows nothing about it. Its dependencies are in its `PKGBUILD`, but they are installed by the first layer, so that the last one stays fast.
+
+The tasks only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`).
+
+A new version of a package is not seen as a change. To upgrade the packages: `mise run --force prepare-rootfs:install-packages`, then `mise run build`.
 
 ## Cache
 
@@ -95,8 +116,8 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 
 * `cli`: the commands. They only read the arguments, and call the other packages
 * `packages`: builds [our own packages](../packages/)
-* `rootfs`: installs the packages of `packages.txt`
-* `provision`: configures them, see [below](#provision)
+* `rootfs`: builds the [layers](#layers). The packages of the first one are in `packages.txt`
+* `provision`: what pyinfra does in the second one, see [below](#provision)
 * `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`
 * `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
 
@@ -110,7 +131,7 @@ What is next to these packages is shared by the steps of the build:
 * `namespace` and `mounts`: what is needed to work without `root`
 * `slots`: the slots A and B
 
-So a change in one of these modules builds the root filesystem and the image again (and also our packages for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
+So a change in one of these modules builds all the layers and the image again (and also our packages for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/).
 
 `mise //:check` runs ruff, ty, and the tests of the builder, which are fast and don't start QEMU.
 

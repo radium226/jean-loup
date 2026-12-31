@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Install the packages of the system, and the dependencies of the application"
+#MISE depends=["//packages:build --cache={{usage.cache}}"]
+#MISE sources=[
+#MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/arch_linux/*",
+#MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/layers.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/no_extract.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/packages.*",
+#MISE   "../packages/jean-loup/PKGBUILD",
+#MISE   "../packages/build/repository/*.pkg.tar.*",
+#MISE   "!../packages/build/repository/jean-loup-*",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
+#MISE outputs=["build/rootfs/packages.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
+
+exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-packages --cache="${usage_cache?}"

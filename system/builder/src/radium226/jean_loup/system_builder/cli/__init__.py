@@ -7,8 +7,10 @@ from click import Path as PathType
 
 from radium226.jean_loup.system_builder.build_folder import BuildFolder
 
-from .build import build
+from .build_image import build_image
+from .build_package import build_package, build_package_chroot
 from .clean import clean
+from .prepare_rootfs import prepare_rootfs
 from .start import start
 
 
@@ -27,6 +29,9 @@ def cli(context: Context, build_folder_path: Path) -> None:
     context.obj = BuildFolder(build_folder_path)
 
 
-cli.add_command(build)
+cli.add_command(build_image)
+cli.add_command(build_package)
+cli.add_command(build_package_chroot)
 cli.add_command(clean)
+cli.add_command(prepare_rootfs)
 cli.add_command(start)

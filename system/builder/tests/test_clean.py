@@ -16,7 +16,7 @@ def test_clean_removes_the_build_folder(tmp_path: Path) -> None:
 
 
 def test_clean_fails_during_a_build(tmp_path: Path) -> None:
-    with shared_lock(BuildFolder(tmp_path).lock_file_path(Step.ROOTFS)):
+    with shared_lock(BuildFolder(tmp_path).lock_file_path(Step.IMAGE)):
         result = CliRunner().invoke(cli, ["--build-folder", str(tmp_path), "clean"])
     assert result.exit_code == 1
     assert "A build is running!" in result.output
