@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { BatteryFull, BatteryLow, BatteryMedium, BatteryWarning, HardDrive } from 'lucide-react'
 
 import { statusQuery } from '../queries'
 
@@ -11,16 +12,42 @@ export default function StatusBar() {
   if (!status) {
     return null
   }
-  const { batteryPercentage, freeSpaceInBytes } = status
-  const freeSpace = (freeSpaceInBytes / GIGABYTE).toLocaleString('fr', { maximumFractionDigits: 1 })
   return (
-    <div className="flex gap-4 text-sm text-green-100">
-      <span title="Batterie">🔋 {batteryPercentage === undefined ? '?' : `${batteryPercentage} %`}</span>
-      {freeSpaceInBytes < FULL ? (
-        <span className="font-semibold text-amber-300">💾 Carte SD pleine</span>
-      ) : (
-        <span title="Espace libre">💾 {freeSpace} Go</span>
-      )}
+    <div className="flex gap-4 font-medium text-muted text-sm tabular-nums">
+      <FreeSpace bytes={status.freeSpaceInBytes} />
+      <Battery percentage={status.batteryPercentage} />
     </div>
   )
+}
+
+function FreeSpace({ bytes }: { bytes: number }) {
+  const isFull = bytes < FULL
+  const gigabytes = (bytes / GIGABYTE).toLocaleString('fr', { maximumFractionDigits: 1 })
+  return (
+    <span title="Espace libre" className={`flex items-center gap-1.5 ${isFull ? 'text-alert' : ''}`}>
+      <HardDrive className="size-4" aria-hidden="true" />
+      {isFull ? 'Carte SD pleine' : `${gigabytes} Go`}
+    </span>
+  )
+}
+
+function Battery({ percentage }: { percentage: number | undefined }) {
+  const Icon = getBatteryIcon(percentage)
+  const isLow = percentage !== undefined && percentage < 20
+  return (
+    <span title="Batterie" className={`flex items-center gap-1.5 ${isLow ? 'text-alert' : ''}`}>
+      <Icon className="size-5" aria-hidden="true" />
+      {percentage === undefined ? '?' : `${percentage} %`}
+    </span>
+  )
+}
+
+function getBatteryIcon(percentage: number | undefined) {
+  if (percentage === undefined) {
+    return BatteryWarning
+  }
+  if (percentage < 20) {
+    return BatteryLow
+  }
+  return percentage < 70 ? BatteryMedium : BatteryFull
 }

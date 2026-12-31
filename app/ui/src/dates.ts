@@ -1,17 +1,30 @@
 // The machine only knows the UTC time, and the browser knows the local one
 
-const DATE_AND_TIME = new Intl.DateTimeFormat('fr', { dateStyle: 'long', timeStyle: 'short' })
+const DAY = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', month: 'long' })
+const SHORT_DAY = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' })
 const MONTH = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' })
-const SHORT_DATE_AND_TIME = new Intl.DateTimeFormat('fr', {
-  weekday: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const TIME = new Intl.DateTimeFormat('fr', { hour: '2-digit', minute: '2-digit' })
+const NEAR_DAY = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 
-export const formatDateAndTime = (date: string) => DATE_AND_TIME.format(new Date(date))
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
+
+export const formatShortDay = (date: string) => SHORT_DAY.format(new Date(date))
 export const formatMonth = (date: string) => MONTH.format(new Date(date))
-export const formatShortDateAndTime = (date: string) => SHORT_DATE_AND_TIME.format(new Date(date))
+export const formatTime = (date: string) => TIME.format(new Date(date))
+
+// Like "demain à 12:00", or "mardi 29 décembre à 12:00" when it's further
+export function formatDayAndTime(date: string): string {
+  const days = countDays(new Date().toISOString(), date)
+  const day = Math.abs(days) <= 1 ? NEAR_DAY.format(days, 'day') : DAY.format(new Date(date))
+  return `${day} à ${formatTime(date)}`
+}
+
+// Between two days of the calendar, whatever the time is
+export function countDays(from: string, to: string): number {
+  const [firstMidnight, lastMidnight] = [new Date(from), new Date(to)].map((date) => date.setHours(0, 0, 0, 0))
+  // A day can have 23 or 25 hours
+  return Math.round(((lastMidnight ?? 0) - (firstMidnight ?? 0)) / DAY_IN_MILLISECONDS)
+}
 
 // The format of <input type="datetime-local">
 export function toLocalInput(date?: string): string {

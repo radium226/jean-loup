@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Aperture, Power, Wifi } from 'lucide-react'
 import { type SubmitEvent, useState } from 'react'
 
 import { client, type Hotspot, type TimeLapse } from '../client'
 import Button from '../components/Button'
 import Card from '../components/Card'
+import Dialog from '../components/Dialog'
 import { Field, Input, Switch } from '../components/Fields'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
-import { formatDateAndTime, fromLocalInput, toLocalInput } from '../dates'
+import { formatDayAndTime, fromLocalInput, toLocalInput } from '../dates'
 import { hotspotQuery, timeLapseQuery } from '../queries'
 
 const MINUTES = { name: 'minutes', minutes: 1 }
@@ -17,7 +19,7 @@ export default function SettingsPage() {
   const timeLapse = useQuery(timeLapseQuery)
   const hotspot = useQuery(hotspotQuery)
   return (
-    <div className="space-y-5">
+    <div className="max-w-2xl space-y-5">
       <Message>{(timeLapse.error ?? hotspot.error)?.message}</Message>
       {timeLapse.isPending && <Spinner />}
       {timeLapse.data && <TimeLapseForm timeLapse={timeLapse.data} />}
@@ -45,7 +47,7 @@ function TimeLapseForm({ timeLapse }: { timeLapse: TimeLapse }) {
   })
 
   return (
-    <Card title="Time-lapse">
+    <Card Icon={Aperture} title="Time-lapse">
       <form onSubmit={submit(save.mutate)} className="space-y-5">
         <Switch label="Prendre des photos régulièrement" value={enabled} onChange={setEnabled} />
         {enabled && (
@@ -64,7 +66,7 @@ function TimeLapseForm({ timeLapse }: { timeLapse: TimeLapse }) {
                   aria-label="Unité"
                   value={unit.name}
                   onChange={(event) => setUnit(UNITS.find(({ name }) => name === event.target.value) ?? MINUTES)}
-                  className="flex-1 rounded-lg bg-stone-50 px-3 py-2.5 ring-1 ring-stone-300"
+                  className="flex-1 rounded-xl bg-sunken px-4 py-3"
                 >
                   {UNITS.map(({ name }) => (
                     <option key={name}>{name}</option>
@@ -85,7 +87,7 @@ function TimeLapseForm({ timeLapse }: { timeLapse: TimeLapse }) {
         <Message style="success">
           {save.data &&
             (save.data.nextPictureAt
-              ? `Prochaine photo le ${formatDateAndTime(save.data.nextPictureAt)}.`
+              ? `Prochaine photo ${formatDayAndTime(save.data.nextPictureAt)}.`
               : 'Le time-lapse est arrêté.')}
         </Message>
         <Button type="submit" isBusy={save.isPending}>
@@ -106,7 +108,7 @@ function HotspotForm({ hotspot }: { hotspot: Hotspot }) {
   })
 
   return (
-    <Card title="Wi-Fi de Jean-Loup">
+    <Card Icon={Wifi} title="Wi-Fi de Jean-Loup">
       <form onSubmit={submit(save.mutate)} className="space-y-5">
         <Switch
           label="Créer un réseau Wi-Fi"
@@ -149,22 +151,41 @@ function HotspotForm({ hotspot }: { hotspot: Hotspot }) {
 
 function PowerOff() {
   const powerOff = useMutation({ mutationFn: client.powerOff })
+  const [isConfirming, setIsConfirming] = useState(false)
 
-  function confirmAndPowerOff() {
-    if (window.confirm('Éteindre Jean-Loup ? Il redémarrera tout seul pour la prochaine photo du time-lapse.')) {
-      powerOff.mutate()
-    }
+  function confirm() {
+    setIsConfirming(false)
+    powerOff.mutate()
   }
 
   return (
-    <Card title="Extinction">
+    <Card Icon={Power} title="Extinction">
+      <p className="text-muted">Jean-Loup redémarrera tout seul pour la prochaine photo du time-lapse.</p>
       <Message>{powerOff.error?.message}</Message>
       {powerOff.isSuccess ? (
         <Message style="success">Jean-Loup s'éteint. À bientôt !</Message>
       ) : (
-        <Button style="danger" onClick={confirmAndPowerOff} isBusy={powerOff.isPending}>
+        <Button style="danger" onClick={() => setIsConfirming(true)} isBusy={powerOff.isPending}>
           Éteindre
         </Button>
+      )}
+      {isConfirming && (
+        <Dialog
+          label="Éteindre Jean-Loup ?"
+          onClose={() => setIsConfirming(false)}
+          className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-6 text-ink"
+        >
+          <h2 className="text-xl">Éteindre Jean-Loup ?</h2>
+          <p className="mt-2 mb-6 text-muted">Le site ne sera plus accessible jusqu'à son redémarrage.</p>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button style="secondary" onClick={() => setIsConfirming(false)}>
+              Annuler
+            </Button>
+            <Button style="danger" onClick={confirm}>
+              Oui, éteindre
+            </Button>
+          </div>
+        </Dialog>
       )}
     </Card>
   )

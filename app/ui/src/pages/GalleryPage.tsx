@@ -1,85 +1,76 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { Clapperboard } from 'lucide-react'
+import { useState } from 'react'
 
 import type { Picture } from '../client'
+import EmptyPage from '../components/EmptyPage'
 import Message from '../components/Message'
+import PictureViewer from '../components/PictureViewer'
 import Spinner from '../components/Spinner'
-import { formatDateAndTime, formatMonth, formatShortDateAndTime } from '../dates'
+import { formatDayAndTime, formatMonth, formatShortDay, formatTime } from '../dates'
 import { picturesQuery } from '../queries'
 
 export default function GalleryPage() {
-  const { data: pictures, error } = useQuery(picturesQuery)
-  const [selectedPicture, setSelectedPicture] = useState<Picture | null>(null)
+  const { data, error } = useQuery(picturesQuery)
+  const [openPicture, setOpenPicture] = useState<Picture | null>(null)
 
-  if (!pictures) {
+  if (!data) {
     return error ? <Message>{error.message}</Message> : <Spinner />
   }
-  if (pictures.length === 0) {
-    return <p className="py-16 text-center text-stone-500">Il n'y a pas encore de photo.</p>
+  if (data.length === 0) {
+    return <EmptyPage>Les photos de votre plante apparaîtront ici.</EmptyPage>
   }
+  const latestPicturesFirst = data.toReversed()
+  const picturesByMonth = Map.groupBy(latestPicturesFirst, (picture) => formatMonth(picture.takenAt))
   return (
-    <div className="space-y-6">
-      {groupByMonth(pictures).map(([month, picturesOfMonth]) => (
+    <div className="space-y-8">
+      {[...picturesByMonth].map(([month, pictures]) => (
         <section key={month}>
-          <h2 className="mb-2 text-sm font-medium text-stone-500 first-letter:uppercase">{month}</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {picturesOfMonth.map((picture) => (
+          <h2 className="mb-3 flex items-baseline justify-between text-xl">
+            <span className="first-letter:uppercase">{month}</span>
+            <span className="font-medium font-sans text-muted text-sm tracking-normal">
+              {pictures.length} photo{pictures.length > 1 && 's'}
+            </span>
+          </h2>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {pictures.map((picture) => (
               <li key={picture.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPicture(picture)}
-                  className="group relative block w-full cursor-pointer overflow-hidden rounded-xl bg-stone-200"
-                >
-                  <img
-                    src={picture.thumbnailUrl}
-                    alt={`La plante, le ${formatDateAndTime(picture.takenAt)}`}
-                    loading="lazy"
-                    className="aspect-4/3 w-full object-cover transition group-hover:scale-105"
-                  />
-                  <span className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 px-2 py-1 text-xs text-white">
-                    {formatShortDateAndTime(picture.takenAt)}
-                    {picture.intent === 'time_lapse' && <span title="Time-lapse">🎬</span>}
-                  </span>
-                </button>
+                <Thumbnail picture={picture} onClick={() => setOpenPicture(picture)} />
               </li>
             ))}
           </ul>
         </section>
       ))}
-      {selectedPicture && <FullPicture picture={selectedPicture} onClose={() => setSelectedPicture(null)} />}
+      {openPicture && (
+        <PictureViewer
+          pictures={latestPicturesFirst}
+          picture={openPicture}
+          onChange={setOpenPicture}
+          onClose={() => setOpenPicture(null)}
+        />
+      )}
     </div>
   )
 }
 
-function FullPicture({ picture, onClose }: { picture: Picture; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  // The browser then keeps the focus inside, and closes it with Escape
-  useEffect(() => dialog.current?.showModal(), [])
-
+function Thumbnail({ picture, onClick }: { picture: Picture; onClick: () => void }) {
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      aria-label={`Photo du ${formatDateAndTime(picture.takenAt)}`}
-      className="fixed inset-0 m-0 size-full max-h-none max-w-none bg-black/90 text-white"
-    >
-      <form method="dialog" className="flex h-full flex-col">
-        <div className="flex items-center justify-between px-4 py-3">
-          <span>{formatDateAndTime(picture.takenAt)}</span>
-          <button type="submit" aria-label="Fermer" className="cursor-pointer px-2 text-2xl">
-            ×
-          </button>
-        </div>
-        {/* A tap anywhere on the picture also closes it */}
-        <button type="submit" tabIndex={-1} aria-hidden="true" className="min-h-0 flex-1 pb-4">
-          <img src={picture.url} alt="" className="size-full object-contain" />
-        </button>
-      </form>
-    </dialog>
+    <button type="button" onClick={onClick} className="group w-full cursor-pointer text-left">
+      <span className="block overflow-hidden rounded-2xl bg-sunken">
+        <img
+          src={picture.thumbnailUrl}
+          alt={`La plante, ${formatDayAndTime(picture.takenAt)}`}
+          loading="lazy"
+          className="aspect-4/3 w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+      </span>
+      <span className="flex items-center gap-1.5 px-1 pt-1.5 text-sm">
+        <span className="font-semibold">{formatShortDay(picture.takenAt)}</span>
+        <span className="text-muted">{formatTime(picture.takenAt)}</span>
+        {picture.intent === 'time_lapse' && (
+          <Clapperboard className="ml-auto size-4 text-leaf" role="img" aria-label="Dans le time-lapse" />
+        )}
+      </span>
+    </button>
   )
-}
-
-// From the latest to the oldest
-function groupByMonth(pictures: Picture[]): [string, Picture[]][] {
-  return [...Map.groupBy(pictures.toReversed(), (picture) => formatMonth(picture.takenAt))]
 }
