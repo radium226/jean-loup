@@ -12,6 +12,14 @@ from radium226.jean_loup.app.common.varlink import connect, socket_path
 
 StartService = Callable[..., subprocess.Popen[bytes]]
 
+# The ones which replace the hardware
+FAKE_SERVICES = {
+    "Camera": "fakes.camera",
+    "PiSugar": "fakes.pisugar",
+    "WifiHotspot": "fakes.wifi_hotspot",
+    "WifiClient": "fakes.wifi_client",
+}
+
 
 @pytest.fixture
 def sockets_folder(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:

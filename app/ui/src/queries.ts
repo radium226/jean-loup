@@ -21,4 +21,5 @@ export const picturesQuery = queryOptions({ queryKey: ['pictures'], queryFn: cli
 
 // The forms start with these values, so they must never be old ones: nothing is kept once the page is closed
 export const timeLapseQuery = queryOptions({ queryKey: ['time-lapse'], queryFn: client.getTimeLapse, gcTime: 0 })
-export const hotspotQuery = queryOptions({ queryKey: ['hotspot'], queryFn: client.getHotspot, gcTime: 0 })
+export const wifiHotspotQuery = queryOptions({ queryKey: ['wifi-hotspot'], queryFn: client.getWifiHotspot, gcTime: 0 })
+export const wifiClientQuery = queryOptions({ queryKey: ['wifi-client'], queryFn: client.getWifiClient, gcTime: 0 })

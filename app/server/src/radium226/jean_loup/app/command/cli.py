@@ -25,12 +25,14 @@ def status() -> None:
     with _controller() as controller:
         machine = controller.GetStatus()
         time_lapse = controller.GetTimeLapse()["timeLapse"]
-        hotspot = controller.GetHotspot()["hotspot"]
+        wifi_hotspot = controller.GetWifiHotspot()["wifiHotspot"]
+        wifi_client = controller.GetWifiClient()["wifiClient"]
     battery_percentage = machine.get("batteryPercentage")
-    echo(f"Battery:      {'unknown' if battery_percentage is None else f'{battery_percentage} %'}")
-    echo(f"Free space:   {machine['freeSpaceInBytes'] // 1024**2} MB")
+    echo(f"Battery:       {'unknown' if battery_percentage is None else f'{battery_percentage} %'}")
+    echo(f"Free space:    {machine['freeSpaceInBytes'] // 1024**2} MB")
     _show_time_lapse(time_lapse)
-    echo(f"Hotspot:      {hotspot['name'] if hotspot['enabled'] else 'disabled'}")
+    echo(f"Wi-Fi hotspot: {wifi_hotspot['name'] if wifi_hotspot['enabled'] else 'disabled'}")
+    echo(f"Wi-Fi client:  {_describe_wifi_client(wifi_client, machine['wifiClient'])}")
 
 
 @cli.command()
@@ -86,12 +88,22 @@ def stop_time_lapse() -> None:
 @option("--name", help="The name of the network.")
 @option("--password", help="Between 8 and 63 characters. By default, it doesn't change.")
 @option("--enabled/--disabled", default=True, show_default=True)
-def set_hotspot(name: str | None, password: str | None, *, enabled: bool) -> None:
-    """Change the Wi-Fi network of the machine."""
+def set_wifi_hotspot(name: str | None, password: str | None, *, enabled: bool) -> None:
+    """Create a Wi-Fi network, or stop it."""
     with _controller() as controller:
-        hotspot = controller.GetHotspot()["hotspot"]
-        changes = {"name": name, "password": password, "enabled": enabled}
-        controller.SetHotspot(hotspot | {key: value for key, value in changes.items() if value is not None})
+        wifi_hotspot = controller.GetWifiHotspot()["wifiHotspot"]
+        controller.SetWifiHotspot(wifi_hotspot | _without_missing_values(enabled=enabled, name=name, password=password))
+
+
+@cli.command()
+@option("--name", help="The name of the network.")
+@option("--password", help="Between 8 and 63 characters. By default, it doesn't change.")
+@option("--enabled/--disabled", default=True, show_default=True)
+def set_wifi_client(name: str | None, password: str | None, *, enabled: bool) -> None:
+    """Join a Wi-Fi network, or leave it."""
+    with _controller() as controller:
+        wifi_client = controller.GetWifiClient()["wifiClient"]
+        controller.SetWifiClient(wifi_client | _without_missing_values(enabled=enabled, name=name, password=password))
 
 
 @cli.command()
@@ -102,13 +114,24 @@ def power_off() -> None:
         controller.PowerOff()
 
 
+def _without_missing_values(**values: object) -> dict[str, object]:
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def _describe_wifi_client(wifi_client: dict[str, Any], status: dict[str, Any]) -> str:
+    if not wifi_client["enabled"]:
+        return "disabled"
+    address = f", {status['address']}" if status.get("address") else ""
+    return f"{wifi_client['name']} ({status['state'].replace('_', ' ')}{address})"
+
+
 def _show_time_lapse(time_lapse: dict[str, Any]) -> None:
     if not time_lapse["enabled"]:
-        echo("Time-lapse:   disabled")
+        echo("Time-lapse:    disabled")
         return
     next_picture_at = parse_date(time_lapse["nextPictureAt"]).astimezone()
-    echo(f"Time-lapse:   every {time_lapse['intervalInMinutes']} minutes")
-    echo(f"Next picture: {next_picture_at:%Y-%m-%d %H:%M}")
+    echo(f"Time-lapse:    every {time_lapse['intervalInMinutes']} minutes")
+    echo(f"Next picture:  {next_picture_at:%Y-%m-%d %H:%M}")
 
 
 @contextmanager

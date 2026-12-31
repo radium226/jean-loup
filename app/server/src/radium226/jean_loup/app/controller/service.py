@@ -1,19 +1,21 @@
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import datetime, timedelta
+from typing import Any
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import ServiceError
+from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPasswordError
 from radium226.jean_loup.app.controller.clients import ServiceFailedError
 from radium226.jean_loup.app.controller.controller import (
     Controller,
-    InvalidPasswordError,
     InvalidTimeLapseError,
     NoPictureError,
 )
 from radium226.jean_loup.app.controller.pictures import DiskFullError, Picture
 from radium226.jean_loup.app.controller.schedule import TimeLapse
-from radium226.jean_loup.app.controller.settings import HotspotSettings
+from radium226.jean_loup.app.controller.settings import NetworkSettings
 from radium226.jean_loup.app.controller.video import VideoFailedError
 
 SERVICE_NAME = "Controller"
@@ -46,13 +48,20 @@ class ControllerService:
             )
         return {"timeLapse": _format_time_lapse(time_lapse)}
 
-    def GetHotspot(self) -> Reply:
-        hotspot = self.controller.settings.hotspot
-        return {"hotspot": {"enabled": hotspot.enabled, "name": hotspot.name, "password": hotspot.password}}
+    def GetWifiHotspot(self) -> Reply:
+        return {"wifiHotspot": asdict(self.controller.settings.wifi_hotspot)}
 
-    def SetHotspot(self, hotspot: dict[str, object]) -> Reply:
+    def SetWifiHotspot(self, wifi_hotspot: dict[str, Any]) -> Reply:
         with _errors_of_interface():
-            self.controller.set_hotspot(HotspotSettings(**hotspot))  # ty: ignore[invalid-argument-type]
+            self.controller.set_wifi_hotspot(NetworkSettings(**wifi_hotspot))
+        return {}
+
+    def GetWifiClient(self) -> Reply:
+        return {"wifiClient": asdict(self.controller.settings.wifi_client)}
+
+    def SetWifiClient(self, wifi_client: dict[str, Any]) -> Reply:
+        with _errors_of_interface():
+            self.controller.set_wifi_client(NetworkSettings(**wifi_client))
         return {}
 
     def GenerateVideo(self) -> Reply:
@@ -65,6 +74,7 @@ class ControllerService:
             "now": format_date(status.now),
             "batteryPercentage": status.battery_percentage,
             "freeSpaceInBytes": status.free_space,
+            "wifiClient": {"state": status.wifi_client.state, "address": status.wifi_client.address},
         }
 
     def PowerOff(self) -> Reply:
@@ -81,6 +91,8 @@ def _errors_of_interface(name_of_service_failure: str = "") -> Generator[None]:
         raise ServiceError(SERVICE_NAME, "DiskFull") from error
     except NoPictureError as error:
         raise ServiceError(SERVICE_NAME, "NoPicture") from error
+    except InvalidNameError as error:
+        raise ServiceError(SERVICE_NAME, "InvalidName") from error
     except InvalidPasswordError as error:
         raise ServiceError(SERVICE_NAME, "InvalidPassword") from error
     except InvalidTimeLapseError as error:

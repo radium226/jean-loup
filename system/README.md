@@ -196,7 +196,7 @@ The keyring of pacman is in `/data`. Each machine generates its own during its f
 
 The camera is only tested without any real one: `rpicam-still` has to start and to find none, then to take a picture with the virtual camera of libcamera (thanks to [two small patches](../packages/README.md#why-are-there-patches)). The code of the real camera can only be tested on a Raspberry Pi.
 
-The [application](../app/) is tested with its real services: its time-lapse over several days, its website and its hotspot. The devices are simulated, thanks to modules of the kernel (`i2c-stub` for the PiSugar, `mac80211_hwsim` for the Wi-Fi cards) and to the files of [`simulated_devices`](./tests/simulated_devices/), which are copied to the slot B. The tests start the machine by themselves when the alarm should do it, with the date they need.
+The [application](../app/) is tested with its real services: its time-lapse over several days, its website, its Wi-Fi hotspot and its Wi-Fi client. The devices are simulated, thanks to modules of the kernel (`i2c-stub` for the PiSugar, `mac80211_hwsim` for the Wi-Fi cards) and to the files of [`simulated_devices`](./tests/simulated_devices/), which are copied to the slot B. The tests start the machine by themselves when the alarm should do it, with the date they need.
 
 They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
 

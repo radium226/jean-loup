@@ -20,12 +20,13 @@ There are two projects:
 
 ## Organization
 
-Four services, which only talk to each other through [varlink](https://varlink.org/), and two programs which only call the controller:
+Five services, which only talk to each other through [varlink](https://varlink.org/), and two programs which only call the controller:
 
 ```
 website ─┐                 ┌─> camera
          ├─> controller ───┼─> pisugar
-command ─┘                 ├─> hotspot
+command ─┘                 ├─> wifi-hotspot
+                           ├─> wifi-client
                            └─> systemd (power off)
 ```
 
@@ -33,14 +34,15 @@ command ─┘                 ├─> hotspot
 | --- | --- | --- | --- |
 | [`camera`](./server/src/radium226/jean_loup/app/camera/) | `jean-loup-camera` | Takes a picture with `rpicam-still` | Its own user, which can only use the camera |
 | [`pisugar`](./server/src/radium226/jean_loup/app/pisugar/) | `jean-loup-pisugar` | The [PiSugar 3](https://github.com/PiSugar): battery, clock, alarm, button | Its own user, which can only use the I2C bus |
-| [`hotspot`](./server/src/radium226/jean_loup/app/hotspot/) | `jean-loup-hotspot` | Starts `hostapd` | Its own user, which can only change the network |
+| [`wifi_hotspot`](./server/src/radium226/jean_loup/app/wifi_hotspot/) | `jean-loup-wifi-hotspot` | Creates a Wi-Fi network with `hostapd` | Its own user, which can only change the network |
+| [`wifi_client`](./server/src/radium226/jean_loup/app/wifi_client/) | `jean-loup-wifi-client` | Joins a Wi-Fi network with `wpa_supplicant` | Its own user, which can only change the network |
 | [`controller`](./server/src/radium226/jean_loup/app/controller/) | `jean-loup-controller` | The only one which decides: schedule, pictures, settings, power off | `root`, but it can only write in `/data/app` and set the clock |
 | [`website`](./server/src/radium226/jean_loup/app/website/) | `jean-loup-website` | The API, and the files of the [`ui`](./ui/) | Its own user, which can call the controller and read the pictures |
 | [`command`](./server/src/radium226/jean_loup/app/command/) | `jean-loup` | The same actions from a terminal | The ones of the user, who has to be in the `jean-loup` group |
 
 [`common`](./server/src/radium226/jean_loup/app/common/) is what they share, and [`systemd`](./server/systemd/) contains their units.
 
-* Each service listens on `/run/jean-loup/<interface>`. systemd creates these sockets, so the camera and the hotspot are only started when they are needed
+* Each service listens on `/run/jean-loup/<interface>`. systemd creates these sockets, so the camera, the Wi-Fi hotspot and the Wi-Fi client are only started when they are needed
 * Its interface is in the `.varlink` file of its package. `varlinkctl` can call it: `varlinkctl call /run/jean-loup/radium226.JeanLoup.Camera radium226.JeanLoup.Camera.TakePicture '{}'`
 * When a device is missing, the methods return an error but the service doesn't fail, because a service which has failed cancels an [upgrade](../system/README.md)
 
@@ -50,7 +52,7 @@ When the machine starts, the controller compares the time with the alarm of the 
 
 1. If a picture is due, even very late, it saves the date of the next one and sets the alarm. Only then, it takes the picture
 2. If the alarm has started the machine, it powers off, even if the camera has failed
-3. If somebody has, it stays on, starts the hotspot if it's enabled, and takes the next pictures when their time comes
+3. If somebody has, it stays on, turns on the Wi-Fi hotspot and the Wi-Fi client if they are enabled, and takes the next pictures when their time comes
 
 * If several pictures were missed, only one is taken
 * If the PiSugar doesn't respond, the machine never powers off by itself: nothing would start it again
@@ -60,7 +62,16 @@ When the machine starts, the controller compares the time with the alarm of the 
 
 The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps).
 
-The hotspot has its own interface, so the machine can stay connected to another Wi-Fi. The website is then at `http://jean-loup.local`, or `http://10.42.0.1` for the phones which don't support it. It has no password of its own: whoever is on the same network can use it.
+## Wi-Fi hotspot and Wi-Fi client
+
+The *hotspot* creates a network, and the *client* joins one, like the one of a house. Both have the same settings and the same methods, and they can be on at the same time:
+
+* They share one card, which can only use one channel at a time. So when the client finds its network, the controller restarts the hotspot on the same channel
+* The client only looks for the networks in 2.4 GHz, on the channels 1 to 11, because the hotspot isn't allowed on the other ones in some countries
+* The hotspot never waits for the client: it's how a wrong password can be corrected. When both are disabled, only the [settings partition](#files) can enable them again
+* In the interfaces, `enabled` is what is asked, and `state` is what really happens
+
+With the hotspot, the website is at `http://jean-loup.local`, or `http://10.42.0.1` for the phones which don't support it. It has no password of its own: whoever is on the same network can use it.
 
 ## Files
 
@@ -75,7 +86,8 @@ The first settings come from the [settings partition](../system/README.md#settin
 ```json
 {
     "timeLapse": { "enabled": true, "intervalInMinutes": 1440 },
-    "hotspot": { "name": "Jean-Loup", "password": "at least 8 characters" }
+    "wifiHotspot": { "name": "Jean-Loup", "password": "at least 8 characters" },
+    "wifiClient": { "name": "Home", "password": "at least 8 characters" }
 }
 ```
 

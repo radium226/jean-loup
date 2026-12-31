@@ -6,7 +6,7 @@ from datetime import time
 from threading import Lock
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
-from radium226.jean_loup.app.common.varlink import ServiceError
+from radium226.jean_loup.app.common.varlink import ServiceError, is_disconnected
 from radium226.jean_loup.app.pisugar.pisugar3 import PiSugar3
 
 SERVICE_NAME = "PiSugar"
@@ -44,7 +44,7 @@ class PiSugarService:
         return {}
 
     def WatchButton(self, _request: socket.socket) -> Generator[dict[str, object]]:
-        while not _is_disconnected(_request):
+        while not is_disconnected(_request):
             with self._pisugar() as pisugar:
                 gesture = pisugar.read_gesture()
             if gesture is not None:
@@ -58,12 +58,3 @@ class PiSugarService:
                 yield pisugar
         except (OSError, ValueError) as error:
             raise ServiceError(SERVICE_NAME, "NotResponding", reason=str(error)) from error
-
-
-def _is_disconnected(client: socket.socket) -> bool:
-    try:
-        return client.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT) == b""
-    except BlockingIOError:
-        return False
-    except OSError:
-        return True

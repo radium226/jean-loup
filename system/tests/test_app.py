@@ -103,24 +103,14 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run(f"{control} print(d.read(2), d.read(9))'") == f"{0b1101_1111} 10"
 
 
-def test_hotspot(start_machine: StartMachine) -> None:
+def test_wifi_hotspot(start_machine: StartMachine) -> None:
     machine = start_machine()
     machine.wait_for_login()
     assert machine.wait_for_end_of_boot() == "running"
-    machine.run("mkdir -p /data/system/pacman/gnupg")
-    machine.run("pacman-key --init &>/dev/null && pacman-key --populate archlinuxarm &>/dev/null", 300)
-    machine.run("pacman -Sy --cachedir /data --noconfirm wpa_supplicant dhcpcd &>/dev/null", 300)
-
-    # Two Wi-Fi cards: the first one is the one of the machine, and the other one is in a phone
-    machine.run("modprobe mac80211_hwsim radios=2 && udevadm settle && ip netns add phone")
-    machine.run("iw phy $(basename $(readlink -f /sys/class/net/wlan1/phy80211)) set netns name phone")
-
-    # The simulated cards of Linux 7.4 lose some packets when they encrypt them in the fast path of the kernel. It's not
-    # used when the packets can be fragmented, even if they are all smaller than that
-    machine.run("iw phy phy0 set frag 2346 && ip netns exec phone iw phy phy1 set frag 2346")
+    add_wifi_cards(machine, "phone")
 
     # The first password comes from the settings partition
-    settings = json.dumps({"hotspot": {"name": "Balcony", "password": "tomatoes"}})
+    settings = json.dumps({"wifiHotspot": {"name": "Balcony", "password": "tomatoes"}})
     machine.run(f"mount -o remount,rw /settings && echo '{settings}' >/settings/settings.json")
     machine.run("mount -o remount,ro /settings && systemctl restart jean-loup-controller")
     machine.run("until iw dev ap0 info | grep -q 'ssid Balcony'; do sleep 1; done")
@@ -141,7 +131,7 @@ def test_hotspot(start_machine: StartMachine) -> None:
 
     # The password is changed on the website, which can still reply before the hotspot restarts
     hotspot = json.dumps({"enabled": True, "name": "Balcony", "password": "cucumbers"})
-    url = f"http://{HOTSPOT_ADDRESS}/api/hotspot"
+    url = f"http://{HOTSPOT_ADDRESS}/api/wifi-hotspot"
     reply = machine.run(f"ip netns exec phone curl --silent --max-time 20 -X PUT --json '{hotspot}' {url}")
     assert json.loads(reply) == json.loads(hotspot)
     machine.run("sleep 5; until iw dev ap0 info | grep -q 'ssid Balcony'; do sleep 1; done")
@@ -149,9 +139,81 @@ def test_hotspot(start_machine: StartMachine) -> None:
     assert connect_phone(machine, "Balcony", "cucumbers")
 
 
+def test_wifi_client_and_hotspot(start_machine: StartMachine) -> None:
+    machine = start_machine()
+    machine.wait_for_login()
+    assert machine.wait_for_end_of_boot() == "running"
+    add_wifi_cards(machine, "phone", "house")
+    machine.run("ip netns exec house ip address add 192.168.50.1/24 dev wlan2")
+    start_house(machine, channel=11)
+    dnsmasq = "dnsmasq --port=0 --interface=wlan2 --dhcp-range=192.168.50.10,192.168.50.20"
+    machine.run(f"ip netns exec house {dnsmasq}")
+
+    # With a wrong password, the hotspot still works
+    machine.run("jean-loup set-wifi-hotspot --name Balcony --password tomatoes")
+    machine.run("jean-loup set-wifi-client --name House --password potatoes")
+    wait_for_wifi_client(machine, "House (wrong password)")
+    assert connect_phone(machine, "Balcony", "tomatoes")
+
+    # Both work at the same time, on the channel of the house
+    machine.run("jean-loup set-wifi-client --password cucumbers")
+    wait_for_wifi_client(machine, "House (connected, 192.168.50.")
+    wait_for_wifi_hotspot(machine, channel=11)
+    address = machine.run("jean-loup status | sed -n 's/^Wi-Fi client:.*connected, \\(.*\\))$/\\1/p'").strip()
+    assert "Jean-Loup" in machine.run(f"ip netns exec house curl --silent --max-time 20 http://{address}")
+    assert connect_phone(machine, "Balcony", "tomatoes")
+    machine.run("ip netns exec phone dhcpcd --ipv4only --oneshot --waitip=4 --nohook resolv.conf wlan1", 90)
+    assert "Jean-Loup" in machine.run(f"ip netns exec phone curl --silent --max-time 20 http://{HOTSPOT_ADDRESS}")
+    assert "Jean-Loup" in machine.run(f"ip netns exec house curl --silent --max-time 20 http://{address}")
+
+    # The network of the house disappears, then comes back on another channel
+    machine.run("kill $(cat house.pid)")
+    wait_for_wifi_client(machine, "House (connecting)")
+    wait_for_wifi_hotspot(machine, channel=11)
+    start_house(machine, channel=1)
+    wait_for_wifi_client(machine, "House (connected, 192.168.50.")
+    wait_for_wifi_hotspot(machine, channel=1)
+
+    machine.run("jean-loup set-wifi-client --disabled")
+    wait_for_wifi_client(machine, "disabled")
+    machine.run("until iw dev wlan0 link | grep -q 'Not connected'; do sleep 1; done")
+    wait_for_wifi_hotspot(machine, channel=1)
+    assert machine.run("systemctl --failed --quiet") == ""
+
+
+def add_wifi_cards(machine: Machine, *owners: str) -> None:
+    """Simulate the Wi-Fi card of the machine, and the ones of other devices, which each have their own network."""
+    machine.run("mkdir -p /data/system/pacman/gnupg")
+    machine.run("pacman-key --init &>/dev/null && pacman-key --populate archlinuxarm &>/dev/null", 300)
+    machine.run("pacman -Sy --cachedir /data --noconfirm dhcpcd dnsmasq &>/dev/null", 300)
+
+    # The simulated cards of Linux 7.4 lose some packets when they encrypt them in the fast path of the kernel. It's not
+    # used when the packets can be fragmented, even if they are all smaller than that
+    machine.run(f"modprobe mac80211_hwsim radios={len(owners) + 1} && udevadm settle && iw phy phy0 set frag 2346")
+    for index, owner in enumerate(owners, start=1):
+        machine.run(f"ip netns add {owner} && iw phy phy{index} set netns name {owner}")
+        machine.run(f"ip netns exec {owner} iw phy phy{index} set frag 2346")
+
+
+def start_house(machine: Machine, channel: int) -> None:
+    security = "wpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=cucumbers"
+    config = f"interface=wlan2\nssid=House\nhw_mode=g\nchannel={channel}\n{security}\n"
+    machine.run(f"printf '{config}' >house.conf")
+    machine.run("ip netns exec house hostapd -B -P $PWD/house.pid house.conf")
+
+
+def wait_for_wifi_client(machine: Machine, description: str) -> None:
+    machine.run(f"until jean-loup status | grep -qF 'Wi-Fi client:  {description}'; do sleep 1; done", 120)
+
+
+def wait_for_wifi_hotspot(machine: Machine, channel: int) -> None:
+    machine.run(f"until iw dev ap0 info | grep -q 'channel {channel} '; do sleep 1; done", 60)
+
+
 def connect_phone(machine: Machine, name: str, password: str) -> bool:
     """Return whether the phone is connected to the network."""
-    machine.run("pkill -x wpa_supplicant; until ! pgrep -x wpa_supplicant; do sleep 1; done")
+    # The machine has its own one
+    machine.run("pkill -f phone.conf; until ! pgrep -f phone.conf; do sleep 1; done")
     machine.run(f"wpa_passphrase {name} {password} >phone.conf")
     machine.run("ip netns exec phone wpa_supplicant -B -i wlan1 -c phone.conf -f phone.log")
     is_connected = "ip netns exec phone iw dev wlan1 link | grep -q '^Connected'"

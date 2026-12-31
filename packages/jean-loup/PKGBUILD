@@ -18,6 +18,7 @@ depends=(
     python-varlink
     rpicam-apps
     uvicorn
+    wpa_supplicant
 )
 makedepends=(
     python-hatchling
@@ -41,7 +42,8 @@ package()
 
     declare systemd_folder_path="${pkgdir}/usr/lib/systemd"
     install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket}
-    install -D -m 644 systemd/hotspot.network "${systemd_folder_path}/network/50-jean-loup-hotspot.network"
+    install -D -m 644 systemd/wifi-hotspot.network "${systemd_folder_path}/network/50-jean-loup-wifi-hotspot.network"
+    install -D -m 644 systemd/wifi-client.network "${systemd_folder_path}/network/50-jean-loup-wifi-client.network"
     install -D -m 755 systemd/cut-power.shutdown "${systemd_folder_path}/system-shutdown/jean-loup-cut-power"
     install -D -m 644 systemd/sysusers.conf "${pkgdir}/usr/lib/sysusers.d/jean-loup.conf"
     install -D -m 644 systemd/modules.conf "${pkgdir}/usr/lib/modules-load.d/jean-loup.conf"
@@ -50,7 +52,7 @@ package()
     # Enabled as soon as the package is installed
     declare unit
     install -d "${systemd_folder_path}/system/"{sockets,multi-user}.target.wants
-    for unit in jean-loup-{camera,pisugar,hotspot,controller}.socket; do
+    for unit in jean-loup-{camera,pisugar,wifi-hotspot,wifi-client,controller}.socket; do
         ln -s "../${unit}" "${systemd_folder_path}/system/sockets.target.wants/${unit}"
     done
     for unit in jean-loup-{controller,website}.service; do

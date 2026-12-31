@@ -12,7 +12,7 @@ import varlink
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import connect, connect_to_socket, error_name, error_reason
-from radium226.jean_loup.app.controller.settings import HotspotSettings
+from radium226.jean_loup.app.controller.settings import NetworkSettings
 
 # There is nothing in the one of the tests: otherwise, they could power off the computer
 SYSTEMD_FOLDER_PATH = Path(os.environ.get("JEAN_LOUP_SYSTEMD_FOLDER", "/run/systemd"))
@@ -70,16 +70,42 @@ class PiSugar:
                 yield reply["button"]["gesture"]
 
 
-class Hotspot:
+class WifiHotspot:
     TIMEOUT = 60
 
-    def start(self, settings: HotspotSettings) -> None:
-        with _call("Hotspot", self.TIMEOUT) as hotspot:
-            hotspot.Start(settings.name, settings.password)
+    def turn_on(self, network: NetworkSettings, channel: int | None) -> None:
+        with _call("WifiHotspot", self.TIMEOUT) as wifi_hotspot:
+            wifi_hotspot.TurnOn(network.name, network.password, channel)
 
-    def stop(self) -> None:
-        with _call("Hotspot", self.TIMEOUT) as hotspot:
-            hotspot.Stop()
+    def turn_off(self) -> None:
+        with _call("WifiHotspot", self.TIMEOUT) as wifi_hotspot:
+            wifi_hotspot.TurnOff()
+
+
+@dataclass(frozen=True)
+class WifiClientStatus:
+    state: str = "off"
+    address: str | None = None
+    channel: int | None = None
+
+
+class WifiClient:
+    TIMEOUT = 60
+
+    def turn_on(self, network: NetworkSettings) -> None:
+        with _call("WifiClient", self.TIMEOUT) as wifi_client:
+            wifi_client.TurnOn(network.name, network.password)
+
+    def turn_off(self) -> None:
+        with _call("WifiClient", self.TIMEOUT) as wifi_client:
+            wifi_client.TurnOff()
+
+    def watch_status(self) -> Generator[WifiClientStatus]:
+        """Give the current status, then each new one, until the service stops or fails."""
+        with _call("WifiClient", timeout=None) as wifi_client:
+            for reply in wifi_client.WatchStatus(_more=True):
+                status = reply["status"]
+                yield WifiClientStatus(status["state"], status.get("address"), status.get("channel"))
 
 
 class System:

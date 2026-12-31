@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the application on this computer, without any camera, PiSugar or hotspot (Ctrl-C to quit)"
+#MISE description="Start the application on this computer, without any camera, PiSugar or Wi-Fi card (Ctrl-C to quit)"
 #MISE dir="{{config_root}}/server/tests"
 #MISE depends=["build:ui"]
 

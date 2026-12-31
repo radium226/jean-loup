@@ -1,4 +1,4 @@
-"""Starts the whole application on this computer, without any camera, PiSugar or hotspot."""
+"""Starts the whole application on this computer, without any camera, PiSugar or Wi-Fi card."""
 
 import os
 import subprocess
@@ -36,7 +36,8 @@ def main() -> None:
         commands = [
             ("fakes.camera", folder),
             ("fakes.pisugar", folder),
-            ("fakes.hotspot", folder),
+            ("fakes.wifi_hotspot", folder),
+            ("fakes.wifi_client", folder),
             ("radium226.jean_loup.app.controller",),
             ("radium226.jean_loup.app.website",),
         ]

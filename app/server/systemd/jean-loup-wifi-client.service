@@ -1,11 +1,11 @@
 [Unit]
-Description=Wi-Fi hotspot of Jean-Loup
+Description=Wi-Fi client of Jean-Loup
 
 [Service]
-ExecStart=/usr/bin/python -m radium226.jean_loup.app.hotspot
-User=jean-loup-hotspot
-RuntimeDirectory=jean-loup-hotspot
-# hostapd receives the passwords in raw packets
+ExecStart=/usr/bin/python -m radium226.jean_loup.app.wifi_client
+User=jean-loup-wifi-client
+RuntimeDirectory=jean-loup-wifi-client
+# wpa_supplicant receives the keys in raw packets
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 

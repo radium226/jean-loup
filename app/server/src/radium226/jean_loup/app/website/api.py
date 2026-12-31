@@ -64,15 +64,26 @@ async def set_time_lapse(request: Request) -> ApiResponse:
     return ApiResponse(reply["timeLapse"])
 
 
-async def get_hotspot(_: Request) -> ApiResponse:
-    reply = await call_controller("GetHotspot")
-    return ApiResponse(reply["hotspot"])
+async def get_wifi_hotspot(_: Request) -> ApiResponse:
+    reply = await call_controller("GetWifiHotspot")
+    return ApiResponse(reply["wifiHotspot"])
 
 
-async def set_hotspot(request: Request) -> ApiResponse:
-    hotspot = await _read_content(request, "enabled", "name", "password")
-    await call_controller("SetHotspot", hotspot=hotspot)
-    return await get_hotspot(request)
+async def set_wifi_hotspot(request: Request) -> ApiResponse:
+    wifi_hotspot = await _read_content(request, "enabled", "name", "password")
+    await call_controller("SetWifiHotspot", wifiHotspot=wifi_hotspot)
+    return await get_wifi_hotspot(request)
+
+
+async def get_wifi_client(_: Request) -> ApiResponse:
+    reply = await call_controller("GetWifiClient")
+    return ApiResponse(reply["wifiClient"])
+
+
+async def set_wifi_client(request: Request) -> ApiResponse:
+    wifi_client = await _read_content(request, "enabled", "name", "password")
+    await call_controller("SetWifiClient", wifiClient=wifi_client)
+    return await get_wifi_client(request)
 
 
 async def power_off(request: Request) -> ApiResponse:
@@ -95,8 +106,10 @@ ROUTES = [
     Route("/video", generate_video, methods=["POST"]),
     Route("/time-lapse", get_time_lapse, methods=["GET"]),
     Route("/time-lapse", set_time_lapse, methods=["PUT"]),
-    Route("/hotspot", get_hotspot, methods=["GET"]),
-    Route("/hotspot", set_hotspot, methods=["PUT"]),
+    Route("/wifi-hotspot", get_wifi_hotspot, methods=["GET"]),
+    Route("/wifi-hotspot", set_wifi_hotspot, methods=["PUT"]),
+    Route("/wifi-client", get_wifi_client, methods=["GET"]),
+    Route("/wifi-client", set_wifi_client, methods=["PUT"]),
     Route("/power-off", power_off, methods=["POST"]),
 ]
 

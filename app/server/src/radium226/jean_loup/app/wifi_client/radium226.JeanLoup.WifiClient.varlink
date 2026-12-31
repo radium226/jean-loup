@@ -1,0 +1,30 @@
+# Joins a Wi-Fi network, like the one of a house
+interface radium226.JeanLoup.WifiClient
+
+# The channel is the one where the network has been found, even if the machine is not connected yet
+type Status(
+  state: (off, connecting, connected, wrong_password),
+  name: ?string,
+  address: ?string,
+  channel: ?int
+)
+
+# Look for the network until it's found, and join it again each time it's lost. It doesn't wait for the connection
+method TurnOn(name: string, password: string) -> ()
+
+method TurnOff() -> ()
+
+method GetStatus() -> (status: Status)
+
+# Reply now, then each time the status changes (it needs "more")
+method WatchStatus() -> (status: Status)
+
+error NoWifiCard()
+
+# Between 1 and 32 bytes
+error InvalidName()
+
+# WPA2 needs between 8 and 63 characters, without any accent
+error InvalidPassword()
+
+error WifiClientFailed(reason: string)

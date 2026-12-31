@@ -7,13 +7,14 @@ from unittest.mock import patch
 
 import pytest
 import varlink
-from conftest import StartService, wait_until
+from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
+from fakes.wifi_client import CHANNEL
 
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.varlink import connect, error_name
 from radium226.jean_loup.app.controller import controller as controller_module
-from radium226.jean_loup.app.controller.clients import Camera, Hotspot, PiSugar, System
+from radium226.jean_loup.app.controller.clients import Camera, PiSugar, System, WifiClient, WifiHotspot
 from radium226.jean_loup.app.controller.controller import Controller, Services
 from radium226.jean_loup.app.controller.pictures import Intent
 from radium226.jean_loup.app.controller.system_clock import SystemClock
@@ -21,7 +22,7 @@ from radium226.jean_loup.app.controller.system_clock import SystemClock
 DAY = timedelta(days=1)
 SETTINGS = {
     "timeLapse": {"enabled": True, "intervalInMinutes": 24 * 60},
-    "hotspot": {"name": "Plants", "password": "change-me"},
+    "wifiHotspot": {"name": "Plants", "password": "change-me"},
 }
 
 
@@ -50,11 +51,14 @@ class Machine:
         self.state_folder_path = folder_path / "state"
         self.state_folder_path.mkdir()
         self.pisugar = create_fake_pisugar(self.state_folder_path)
-        for name in ("Camera", "PiSugar", "Hotspot"):
-            start_service(name, f"fakes.{name.lower()}", self.state_folder_path)
+        for name, module_name in FAKE_SERVICES.items():
+            start_service(name, module_name, self.state_folder_path)
 
     def plan(self, next_picture_at: datetime, alarm_at: datetime | None, **time_lapse: object) -> None:
-        settings = {"timeLapse": SETTINGS["timeLapse"] | time_lapse, "hotspot": SETTINGS["hotspot"] | {"enabled": True}}
+        settings = {
+            "timeLapse": SETTINGS["timeLapse"] | time_lapse,
+            "wifiHotspot": SETTINGS["wifiHotspot"] | {"enabled": True},
+        }
         (self.folder_path / "settings.json").write_text(json.dumps(settings))
         (self.folder_path / "schedule.json").write_text(json.dumps({"nextPictureAt": format_date(next_picture_at)}))
         if alarm_at is not None:
@@ -64,21 +68,28 @@ class Machine:
         controller = Controller(
             self.folder_path,
             self.first_settings_file_path,
-            Services(Camera(), PiSugar(), Hotspot(), FakeSystem(), FakeClock()),
+            Services(Camera(), PiSugar(), WifiHotspot(), WifiClient(), FakeSystem(), FakeClock()),
         )
         # Nothing runs in the background, so that the tests decide when
-        with patch.object(controller_module, "_run_in_background") as run_in_background:
+        run_in_background = patch.object(controller_module, "_run_in_background")
+        with run_in_background, patch.object(controller.networks, "change") as change_networks:
             controller.start()
-        for call in run_in_background.call_args_list:
-            if call.args[0] == controller._apply_hotspot:  # noqa: SLF001
-                call.args[0]()
+        if change_networks.called:
+            controller.networks.wifi_hotspot_settings, controller.networks.wifi_client_settings = (
+                change_networks.call_args.args
+            )
+            controller.networks.apply()
         with patch.object(controller_module, "UPGRADE_CONFIRMATION_DELAY", 0):
             controller.do_what_is_due()
         return controller
 
     @property
-    def is_hotspot_started(self) -> bool:
-        return (self.state_folder_path / "hotspot.json").exists()
+    def is_wifi_hotspot_on(self) -> bool:
+        return (self.state_folder_path / "wifi-hotspot.json").exists()
+
+    @property
+    def wifi_hotspot_channel(self) -> int | None:
+        return json.loads((self.state_folder_path / "wifi-hotspot.json").read_text())["channel"]
 
 
 @pytest.fixture
@@ -100,7 +111,7 @@ def test_the_alarm_takes_a_picture_and_powers_off(machine: Machine) -> None:
     assert controller.settings.time_lapse.next_picture_at == alarm_at + DAY
     assert machine.pisugar.read_alarm() == alarm_at.time()
     assert is_powered_off(controller)
-    assert not machine.is_hotspot_started
+    assert not machine.is_wifi_hotspot_on
 
 
 def test_the_machine_powers_off_even_if_the_camera_fails(machine: Machine) -> None:
@@ -132,7 +143,7 @@ def test_the_machine_stays_on_when_somebody_starts_it(machine: Machine) -> None:
     controller = machine.boot()
     assert controller.pictures.list_all() == []
     assert not is_powered_off(controller)
-    assert machine.is_hotspot_started
+    assert machine.is_wifi_hotspot_on
 
 
 def test_a_disabled_time_lapse_does_nothing(machine: Machine) -> None:
@@ -168,8 +179,8 @@ def test_the_button(machine: Machine) -> None:
 def test_the_first_settings_are_only_imported_once(machine: Machine) -> None:
     machine.first_settings_file_path.write_text(json.dumps(SETTINGS))
     controller = machine.boot()
-    assert controller.settings.hotspot.name == "Plants"
-    assert controller.settings.hotspot.enabled
+    assert controller.settings.wifi_hotspot.name == "Plants"
+    assert controller.settings.wifi_hotspot.enabled
     assert controller.settings.time_lapse.enabled
     assert controller.settings.time_lapse.next_picture_at is not None
 
@@ -178,16 +189,25 @@ def test_the_first_settings_are_only_imported_once(machine: Machine) -> None:
     assert not machine.boot().settings.time_lapse.enabled
 
     # Unless there are new ones
-    machine.first_settings_file_path.write_text(json.dumps(SETTINGS | {"hotspot": {"password": "other-password"}}))
+    machine.first_settings_file_path.write_text(json.dumps(SETTINGS | {"wifiHotspot": {"password": "other-password"}}))
     controller = machine.boot()
-    assert controller.settings.hotspot.password == "other-password"  # noqa: S105
+    assert controller.settings.wifi_hotspot.password == "other-password"  # noqa: S105
     assert controller.settings.time_lapse.enabled
 
 
-@pytest.mark.parametrize("content", ["{", "[]", '{"timeLapse": 3}', '{"hotspot": {"password": "short"}}'])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "{",
+        "[]",
+        '{"timeLapse": 3}',
+        '{"wifiHotspot": {"password": "short"}}',
+        '{"wifiClient": {"password": "tomatoes"}}',
+    ],
+)
 def test_wrong_first_settings_are_ignored(machine: Machine, content: str) -> None:
     machine.first_settings_file_path.write_text(content)
-    assert not machine.boot().settings.hotspot.enabled
+    assert not machine.boot().settings.wifi_hotspot.enabled
 
 
 def test_the_service(tmp_path: Path, machine: Machine, start_service: StartService) -> None:
@@ -205,11 +225,22 @@ def test_the_service(tmp_path: Path, machine: Machine, start_service: StartServi
         expect_error(lambda: controller.SetTimeLapse(True, 0, None), "InvalidTimeLapse")  # noqa: FBT003
         expect_error(lambda: controller.SetTimeLapse(True, 90, "tomorrow"), "InvalidTimeLapse")  # noqa: FBT003
 
-        hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
-        controller.SetHotspot(hotspot)
-        assert controller.GetHotspot() == {"hotspot": hotspot}
-        expect_error(lambda: controller.SetHotspot(hotspot | {"password": "short"}), "InvalidPassword")
-        wait_until(lambda: machine.is_hotspot_started)
+        wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
+        controller.SetWifiHotspot(wifi_hotspot)
+        assert controller.GetWifiHotspot() == {"wifiHotspot": wifi_hotspot}
+        expect_error(lambda: controller.SetWifiHotspot(wifi_hotspot | {"password": "short"}), "InvalidPassword")
+        wait_until(lambda: machine.is_wifi_hotspot_on)
+
+        # The hotspot follows the channel of the client
+        wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}
+        controller.SetWifiClient(wifi_client)
+        assert controller.GetWifiClient() == {"wifiClient": wifi_client}
+        expect_error(lambda: controller.SetWifiClient(wifi_client | {"name": ""}), "InvalidName")
+        wait_until(lambda: machine.wifi_hotspot_channel == CHANNEL)
+        assert controller.GetStatus()["wifiClient"] == {"state": "connected", "address": "192.168.1.50"}
+        controller.SetWifiClient(wifi_client | {"enabled": False})
+        wait_until(lambda: controller.GetStatus()["wifiClient"] == {"state": "off"})
+        assert machine.is_wifi_hotspot_on
 
         (machine.state_folder_path / "broken").touch()
         expect_error(controller.TakePicture, "CameraFailed")

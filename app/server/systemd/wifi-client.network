@@ -1,0 +1,11 @@
+# The interface that jean-loup-wifi-client.service connects. The one of the hotspot has its own file
+[Match]
+WLANInterfaceType=station
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=yes
+# http://jean-loup.local
+MulticastDNS=yes

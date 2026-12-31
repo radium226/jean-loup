@@ -1,9 +1,15 @@
 // The API of the machine. The names are the same as in its varlink interface
 
+export interface WifiClientStatus {
+  state: 'off' | 'connecting' | 'connected' | 'wrong_password'
+  address?: string
+}
+
 export interface Status {
   now: string
   batteryPercentage?: number
   freeSpaceInBytes: number
+  wifiClient: WifiClientStatus
 }
 
 export interface Picture {
@@ -20,7 +26,8 @@ export interface TimeLapse {
   nextPictureAt?: string
 }
 
-export interface Hotspot {
+// The one that the machine creates (WifiHotspot), or the one that it joins (WifiClient)
+export interface Network {
   enabled: boolean
   name: string
   password: string
@@ -32,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   NoPicture: "Il n'y a pas encore de photo du time-lapse.",
   VideoFailed: "La vidéo n'a pas pu être créée.",
   InvalidTimeLapse: "L'intervalle doit être compris entre 1 minute et 1 an.",
+  InvalidName: 'Le nom du réseau doit contenir entre 1 et 32 caractères.',
   InvalidPassword: 'Le mot de passe doit contenir entre 8 et 63 caractères, sans accent.',
   PowerOffFailed: "Jean-Loup n'a pas pu s'éteindre.",
   NotRunning: 'Jean-Loup est en train de démarrer. Réessayez dans un instant.',
@@ -63,7 +71,9 @@ export const client = {
   getTimeLapse: () => call<TimeLapse>('GET', 'time-lapse'),
   setTimeLapse: (enabled: boolean, intervalInMinutes: number, firstPictureAt?: string) =>
     call<TimeLapse>('PUT', 'time-lapse', { enabled, intervalInMinutes, firstPictureAt }),
-  getHotspot: () => call<Hotspot>('GET', 'hotspot'),
-  setHotspot: (hotspot: Hotspot) => call<Hotspot>('PUT', 'hotspot', hotspot),
+  getWifiHotspot: () => call<Network>('GET', 'wifi-hotspot'),
+  setWifiHotspot: (wifiHotspot: Network) => call<Network>('PUT', 'wifi-hotspot', wifiHotspot),
+  getWifiClient: () => call<Network>('GET', 'wifi-client'),
+  setWifiClient: (wifiClient: Network) => call<Network>('PUT', 'wifi-client', wifiClient),
   powerOff: () => call<object>('POST', 'power-off'),
 }

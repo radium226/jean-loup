@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from conftest import StartService, wait_until
+from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
 from starlette.testclient import TestClient
 
@@ -43,8 +43,8 @@ class Website:
 @pytest.fixture
 def website(tmp_path: Path, start_service: StartService) -> Website:
     create_fake_pisugar(tmp_path)
-    for name in ("Camera", "PiSugar", "Hotspot"):
-        start_service(name, f"fakes.{name.lower()}", tmp_path)
+    for name, module_name in FAKE_SERVICES.items():
+        start_service(name, module_name, tmp_path)
     start_service("Controller", "radium226.jean_loup.app.controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
     with socket.socket() as free_socket:
         free_socket.bind(("127.0.0.1", 0))
@@ -102,9 +102,11 @@ def test_settings(website: Website) -> None:
     assert website.call("PUT", "time-lapse", time_lapse) == expected
     assert website.call("GET", "time-lapse") == expected
 
-    hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
-    assert website.call("PUT", "hotspot", hotspot) == hotspot
-    status, body = website.request("PUT", "/api/hotspot", hotspot | {"password": "short"})
+    wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
+    assert website.call("PUT", "wifi-hotspot", wifi_hotspot) == wifi_hotspot
+    wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}
+    assert website.call("PUT", "wifi-client", wifi_client) == wifi_client
+    status, body = website.request("PUT", "/api/wifi-hotspot", wifi_hotspot | {"password": "short"})
     assert (status, json.loads(body)["error"]) == (HTTPStatus.BAD_REQUEST, "InvalidPassword")
 
 
@@ -161,13 +163,15 @@ def test_the_command(website: Website) -> None:
     path = run("take-picture").strip()
     assert run("list-pictures").strip() == path
     assert "every 90 minutes" in run("start-time-lapse", "--interval", "90")
-    run("set-hotspot", "--name", "Balcony", "--password", "tomatoes")
+    run("set-wifi-hotspot", "--name", "Balcony", "--password", "tomatoes")
+    run("set-wifi-client", "--name", "Home", "--password", "cucumbers")
+    wait_until(lambda: "Home (connected, 192.168.1.50)" in run("status"))
     status = run("status")
     assert "87 %" in status
     assert "Balcony" in status
     assert "disabled" in run("stop-time-lapse")
     assert website.call("GET", "time-lapse") == {"enabled": False, "intervalInMinutes": 90}
 
-    result = CliRunner().invoke(cli, ["set-hotspot", "--password", "short"])
+    result = CliRunner().invoke(cli, ["set-wifi-hotspot", "--password", "short"])
     assert result.exit_code == 1
     assert "InvalidPassword" in result.output

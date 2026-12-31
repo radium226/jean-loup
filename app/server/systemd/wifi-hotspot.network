@@ -1,4 +1,4 @@
-# The interface is created by jean-loup-hotspot.service, and its address is also in access_point.py
+# The interface is created by jean-loup-wifi-hotspot.service, and its address is also in access_point.py
 [Match]
 Name=ap0
 

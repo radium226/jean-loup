@@ -5,13 +5,23 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from threading import Event, Lock, RLock, Thread, Timer
+from threading import Event, Lock, RLock, Thread
 
 from radium226.jean_loup.app.common.dates import format_date, now
-from radium226.jean_loup.app.controller.clients import Camera, Hotspot, PiSugar, ServiceFailedError, System
+from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPasswordError, check_network
+from radium226.jean_loup.app.controller.clients import (
+    Camera,
+    PiSugar,
+    ServiceFailedError,
+    System,
+    WifiClient,
+    WifiClientStatus,
+    WifiHotspot,
+)
+from radium226.jean_loup.app.controller.networks import Networks
 from radium226.jean_loup.app.controller.pictures import DiskFullError, Intent, Picture, Pictures
 from radium226.jean_loup.app.controller.schedule import TimeLapse, first_date_after, was_started_by_alarm
-from radium226.jean_loup.app.controller.settings import HotspotSettings, Settings, SettingsStore
+from radium226.jean_loup.app.controller.settings import NetworkSettings, Settings, SettingsStore
 from radium226.jean_loup.app.controller.system_clock import SystemClock
 from radium226.jean_loup.app.controller.video import Videos
 
@@ -20,14 +30,9 @@ logger = logging.getLogger(__name__)
 SHORTEST_INTERVAL = timedelta(minutes=1)
 LONGEST_INTERVAL = timedelta(days=365)
 
-# WPA2 refuses less
-SHORTEST_PASSWORD = 8
-LONGEST_PASSWORD = 63
-
 LONGEST_SLEEP = 30  # In seconds: the clock can be changed in the meantime
 CLOCK_PERIOD = timedelta(hours=1)
 BUTTON_RETRY_DELAY = 30  # In seconds, when the PiSugar doesn't respond
-HOTSPOT_DELAY = 2  # In seconds: the reply must first reach the website
 
 # After an upgrade, the system is only confirmed once it's completely started. If the machine was powered off
 # before, it would go back to the old one.
@@ -35,10 +40,6 @@ UPGRADE_CONFIRMATION_DELAY = 10  # In seconds
 
 
 class InvalidTimeLapseError(Exception):
-    pass
-
-
-class InvalidPasswordError(Exception):
     pass
 
 
@@ -51,6 +52,7 @@ class Status:
     now: datetime
     battery_percentage: int | None
     free_space: int
+    wifi_client: WifiClientStatus
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,8 @@ class Services:
 
     camera: Camera
     pisugar: PiSugar
-    hotspot: Hotspot
+    wifi_hotspot: WifiHotspot
+    wifi_client: WifiClient
     system: System
     clock: SystemClock
 
@@ -72,6 +75,7 @@ class Controller:
         self.videos = Videos(folder_path)
         self.store = SettingsStore(folder_path)
         self.settings = Settings()
+        self.networks = Networks(services.wifi_hotspot, services.wifi_client)
 
         self.settings_lock = RLock()
         self.camera_lock = Lock()
@@ -94,7 +98,7 @@ class Controller:
             logger.info("The alarm has started the machine: it will power off")
         else:
             logger.info("Somebody has started the machine: it stays on")
-            _run_in_background(self._apply_hotspot)
+            self.networks.change(self.settings.wifi_hotspot, self.settings.wifi_client)
         _run_in_background(self._follow_schedule)
         _run_in_background(self._follow_button)
 
@@ -103,11 +107,20 @@ class Controller:
             first_settings = self.store.read_first_settings(self.first_settings_file_path)
             if first_settings is not None:
                 _check_time_lapse(first_settings.time_lapse.interval)
-                _check_hotspot(first_settings.hotspot)
+                _check_network(first_settings.wifi_hotspot)
+                _check_network(first_settings.wifi_client)
                 self.store.save(first_settings)
                 self.store.mark_as_imported(self.first_settings_file_path)
                 logger.info("The settings of the settings partition are imported")
-        except OSError, ValueError, TypeError, AttributeError, InvalidTimeLapseError, InvalidPasswordError:
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            InvalidTimeLapseError,
+            InvalidNameError,
+            InvalidPasswordError,
+        ):
             logger.exception("The settings of the settings partition are ignored")
         return self.store.load()
 
@@ -256,21 +269,20 @@ class Controller:
             self.schedule_changed.set()
             return self.settings.time_lapse
 
-    def set_hotspot(self, hotspot: HotspotSettings) -> None:
-        _check_hotspot(hotspot)
-        with self.settings_lock:
-            self.settings = replace(self.settings, hotspot=hotspot)
-            self.store.save(self.settings)
-        timer = Timer(HOTSPOT_DELAY, self._apply_hotspot)
-        timer.daemon = True
-        timer.start()
+    def set_wifi_hotspot(self, wifi_hotspot: NetworkSettings) -> None:
+        _check_network(wifi_hotspot)
+        self._change_networks(wifi_hotspot=wifi_hotspot)
+
+    def set_wifi_client(self, wifi_client: NetworkSettings) -> None:
+        _check_network(wifi_client)
+        self._change_networks(wifi_client=wifi_client)
 
     def get_status(self) -> Status:
         try:
             battery_percentage = self.services.pisugar.get_status().battery_percentage
         except ServiceFailedError:
             battery_percentage = None
-        return Status(now(), battery_percentage, self.pictures.free_space)
+        return Status(now(), battery_percentage, self.pictures.free_space, self.networks.wifi_client_status)
 
     def power_off(self) -> None:
         self._set_alarm()
@@ -280,16 +292,11 @@ class Controller:
         self.settings = replace(self.settings, time_lapse=time_lapse)
         self.store.save(self.settings)
 
-    def _apply_hotspot(self) -> None:
-        hotspot = self.settings.hotspot
-        try:
-            if hotspot.enabled:
-                self.services.hotspot.start(hotspot)
-                logger.info("The hotspot is started: %s", hotspot.name)
-            else:
-                self.services.hotspot.stop()
-        except ServiceFailedError as error:
-            logger.warning("The hotspot has failed: %s", error)
+    def _change_networks(self, **networks: NetworkSettings) -> None:
+        with self.settings_lock:
+            self.settings = replace(self.settings, **networks)
+            self.store.save(self.settings)
+            self.networks.change(self.settings.wifi_hotspot, self.settings.wifi_client)
 
 
 def _check_time_lapse(interval: timedelta) -> None:
@@ -297,11 +304,9 @@ def _check_time_lapse(interval: timedelta) -> None:
         raise InvalidTimeLapseError("The interval must be between 1 minute and 1 year")
 
 
-def _check_hotspot(hotspot: HotspotSettings) -> None:
-    password = hotspot.password
-    is_valid = SHORTEST_PASSWORD <= len(password) <= LONGEST_PASSWORD and password.isascii() and password.isprintable()
-    if hotspot.enabled and not is_valid:
-        raise InvalidPasswordError
+def _check_network(network: NetworkSettings) -> None:
+    if network.enabled:
+        check_network(network.name, network.password)
 
 
 def _run_in_background(function: Callable[[], None]) -> None:

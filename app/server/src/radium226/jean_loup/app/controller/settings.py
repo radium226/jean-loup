@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -14,16 +14,19 @@ from radium226.jean_loup.app.controller.schedule import TimeLapse
 
 
 @dataclass(frozen=True)
-class HotspotSettings:
+class NetworkSettings:
+    """A Wi-Fi network: the one that the machine creates, or the one that it joins."""
+
     enabled: bool = False
-    name: str = "Jean-Loup"
+    name: str = ""
     password: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
 class Settings:
     time_lapse: TimeLapse = field(default_factory=TimeLapse)
-    hotspot: HotspotSettings = field(default_factory=HotspotSettings)
+    wifi_hotspot: NetworkSettings = NetworkSettings(name="Jean-Loup")
+    wifi_client: NetworkSettings = NetworkSettings()
 
 
 class SettingsStore:
@@ -44,7 +47,8 @@ class SettingsStore:
                 interval=_parse_interval(time_lapse),
                 next_picture_at=parse_date(next_picture_at) if next_picture_at else None,
             ),
-            hotspot=_parse_hotspot(settings.get("hotspot", {})),
+            wifi_hotspot=_parse_network(settings.get("wifiHotspot", {}), Settings.wifi_hotspot),
+            wifi_client=_parse_network(settings.get("wifiClient", {}), Settings.wifi_client),
         )
 
     def save(self, settings: Settings) -> None:
@@ -55,11 +59,8 @@ class SettingsStore:
                 "enabled": settings.time_lapse.enabled,
                 "intervalInMinutes": settings.time_lapse.interval // timedelta(minutes=1),
             },
-            "hotspot": {
-                "enabled": settings.hotspot.enabled,
-                "name": settings.hotspot.name,
-                "password": settings.hotspot.password,
-            },
+            "wifiHotspot": asdict(settings.wifi_hotspot),
+            "wifiClient": asdict(settings.wifi_client),
         }
         write_file(self.settings_file_path, _format_json(content), mode=0o600)
 
@@ -85,15 +86,18 @@ class SettingsStore:
             "enabled": settings.time_lapse.enabled,
             "intervalInMinutes": settings.time_lapse.interval // timedelta(minutes=1),
         } | first_settings.get("timeLapse", {})
-        hotspot = first_settings.get("hotspot")
         return Settings(
             time_lapse=TimeLapse(
                 enabled=time_lapse["enabled"],
                 interval=_parse_interval(time_lapse),
                 next_picture_at=settings.time_lapse.next_picture_at,
             ),
-            # Somebody who gives a password wants the hotspot
-            hotspot=_parse_hotspot({"enabled": True} | hotspot) if hotspot else settings.hotspot,
+            wifi_hotspot=_parse_first_network(
+                first_settings.get("wifiHotspot"), settings.wifi_hotspot, Settings.wifi_hotspot
+            ),
+            wifi_client=_parse_first_network(
+                first_settings.get("wifiClient"), settings.wifi_client, Settings.wifi_client
+            ),
         )
 
     def mark_as_imported(self, file_path: Path) -> None:
@@ -109,8 +113,15 @@ def _parse_interval(time_lapse: Mapping[str, Any]) -> timedelta:
     return TimeLapse.interval if minutes is None else timedelta(minutes=minutes)
 
 
-def _parse_hotspot(hotspot: Mapping[str, Any]) -> HotspotSettings:
-    return HotspotSettings(**{name: hotspot[name] for name in ("enabled", "name", "password") if name in hotspot})
+def _parse_network(network: Mapping[str, Any], default: NetworkSettings) -> NetworkSettings:
+    return replace(default, **{name: network[name] for name in ("enabled", "name", "password") if name in network})
+
+
+def _parse_first_network(
+    network: Mapping[str, Any] | None, current: NetworkSettings, default: NetworkSettings
+) -> NetworkSettings:
+    # Somebody who gives a password wants the network
+    return _parse_network({"enabled": True, **network}, default) if network else current
 
 
 def _read_json(file_path: Path) -> dict[str, Any]:

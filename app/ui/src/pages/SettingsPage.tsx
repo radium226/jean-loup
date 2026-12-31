@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Aperture, Power, Wifi } from 'lucide-react'
-import { type SubmitEvent, useState } from 'react'
+import { Aperture, Power, Router, Wifi } from 'lucide-react'
+import { type ReactNode, type SubmitEvent, useState } from 'react'
 
-import { client, type Hotspot, type TimeLapse } from '../client'
+import { client, type Network, type TimeLapse } from '../client'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
@@ -10,20 +10,26 @@ import { Field, Input, Switch } from '../components/Fields'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
 import { formatDayAndTime, fromLocalInput, toLocalInput } from '../dates'
-import { hotspotQuery, timeLapseQuery } from '../queries'
+import { statusQuery, timeLapseQuery, wifiClientQuery, wifiHotspotQuery } from '../queries'
 
 const MINUTES = { name: 'minutes', minutes: 1 }
 const UNITS = [{ name: 'jours', minutes: 24 * 60 }, { name: 'heures', minutes: 60 }, MINUTES]
 
 export default function SettingsPage() {
   const timeLapse = useQuery(timeLapseQuery)
-  const hotspot = useQuery(hotspotQuery)
+  const wifiHotspot = useQuery(wifiHotspotQuery)
+  const wifiClient = useQuery(wifiClientQuery)
   return (
     <div className="max-w-2xl space-y-5">
-      <Message>{(timeLapse.error ?? hotspot.error)?.message}</Message>
+      <Message>{(timeLapse.error ?? wifiHotspot.error ?? wifiClient.error)?.message}</Message>
       {timeLapse.isPending && <Spinner />}
       {timeLapse.data && <TimeLapseForm timeLapse={timeLapse.data} />}
-      {hotspot.data && <HotspotForm hotspot={hotspot.data} />}
+      {wifiHotspot.data && wifiClient.data && (
+        <>
+          <WifiHotspotCard wifiHotspot={wifiHotspot.data} isWifiClientEnabled={wifiClient.data.enabled} />
+          <WifiClientCard wifiClient={wifiClient.data} isWifiHotspotEnabled={wifiHotspot.data.enabled} />
+        </>
+      )}
       <PowerOff />
     </div>
   )
@@ -98,54 +104,113 @@ function TimeLapseForm({ timeLapse }: { timeLapse: TimeLapse }) {
   )
 }
 
-function HotspotForm({ hotspot }: { hotspot: Hotspot }) {
+function WifiHotspotCard({ wifiHotspot, isWifiClientEnabled }: { wifiHotspot: Network; isWifiClientEnabled: boolean }) {
   const queryClient = useQueryClient()
-  const [{ enabled, name, password }, setHotspot] = useState(hotspot)
+  return (
+    <Card Icon={Router} title="Point d'accès Wi-Fi">
+      <p className="text-muted">Jean-Loup crée son propre réseau : le site est alors sur http://jean-loup.local.</p>
+      <NetworkForm
+        network={wifiHotspot}
+        switchLabel="Créer un réseau"
+        isOtherEnabled={isWifiClientEnabled}
+        save={client.setWifiHotspot}
+        onSave={(savedWifiHotspot) => queryClient.setQueryData(wifiHotspotQuery.queryKey, savedWifiHotspot)}
+      >
+        Enregistré. Le point d'accès redémarre : il faudra peut-être vous y reconnecter.
+      </NetworkForm>
+    </Card>
+  )
+}
 
-  const save = useMutation({
-    mutationFn: () => client.setHotspot({ enabled, name, password }),
-    onSuccess: (savedHotspot) => queryClient.setQueryData(hotspotQuery.queryKey, savedHotspot),
-  })
+function WifiClientCard({ wifiClient, isWifiHotspotEnabled }: { wifiClient: Network; isWifiHotspotEnabled: boolean }) {
+  const queryClient = useQueryClient()
+  return (
+    <Card Icon={Wifi} title="Connexion Wi-Fi">
+      <p className="text-muted">Jean-Loup rejoint le réseau de votre maison, en 2,4 GHz.</p>
+      {wifiClient.enabled && <WifiClientState />}
+      <NetworkForm
+        network={wifiClient}
+        switchLabel="Rejoindre un réseau"
+        isOtherEnabled={isWifiHotspotEnabled}
+        save={client.setWifiClient}
+        onSave={(savedWifiClient) => queryClient.setQueryData(wifiClientQuery.queryKey, savedWifiClient)}
+      >
+        Enregistré. Le point d'accès peut redémarrer : il faudra peut-être vous y reconnecter.
+      </NetworkForm>
+    </Card>
+  )
+}
+
+function WifiClientState() {
+  const { data: status } = useQuery({ ...statusQuery, refetchInterval: 3_000 })
+  switch (status?.wifiClient.state) {
+    case 'connected':
+      return (
+        <Message style="success">
+          Connecté.{status.wifiClient.address && ` Le site est aussi sur http://${status.wifiClient.address}.`}
+        </Message>
+      )
+    case 'wrong_password':
+      return <Message>Le mot de passe est refusé par ce réseau.</Message>
+    case 'connecting':
+      return (
+        <p className="flex items-center gap-2.5 text-muted">
+          <Spinner /> Recherche du réseau…
+        </p>
+      )
+    default:
+      return null
+  }
+}
+
+interface NetworkFormProps {
+  network: Network
+  switchLabel: string
+  isOtherEnabled: boolean
+  save: (network: Network) => Promise<Network>
+  onSave: (network: Network) => void
+  // What is said once it's saved
+  children: ReactNode
+}
+
+function NetworkForm({ network, switchLabel, isOtherEnabled, save, onSave, children }: NetworkFormProps) {
+  const [{ enabled, name, password }, setNetwork] = useState(network)
+  const mutation = useMutation({ mutationFn: () => save({ enabled, name, password }), onSuccess: onSave })
 
   return (
-    <Card Icon={Wifi} title="Wi-Fi de Jean-Loup">
-      <form onSubmit={submit(save.mutate)} className="space-y-5">
-        <Switch
-          label="Créer un réseau Wi-Fi"
-          value={enabled}
-          onChange={(enabled) => setHotspot({ enabled, name, password })}
-        />
-        {enabled && (
-          <>
-            <Field label="Nom du réseau">
-              <Input
-                required
-                maxLength={32}
-                value={name}
-                onChange={(event) => setHotspot({ enabled, name: event.target.value, password })}
-              />
-            </Field>
-            <Field label="Mot de passe" help="Au moins 8 caractères, sans accent.">
-              <Input
-                required
-                minLength={8}
-                maxLength={63}
-                autoComplete="off"
-                value={password}
-                onChange={(event) => setHotspot({ enabled, name, password: event.target.value })}
-              />
-            </Field>
-          </>
-        )}
-        <Message>{save.error?.message}</Message>
-        <Message style="success">
-          {save.isSuccess && 'Enregistré. Le Wi-Fi redémarre : il faudra peut-être vous y reconnecter.'}
-        </Message>
-        <Button type="submit" isBusy={save.isPending}>
-          Enregistrer
-        </Button>
-      </form>
-    </Card>
+    <form onSubmit={submit(mutation.mutate)} className="space-y-5">
+      <Switch label={switchLabel} value={enabled} onChange={(enabled) => setNetwork({ enabled, name, password })} />
+      {enabled && (
+        <>
+          <Field label="Nom du réseau">
+            <Input
+              required
+              maxLength={32}
+              value={name}
+              onChange={(event) => setNetwork({ enabled, name: event.target.value, password })}
+            />
+          </Field>
+          <Field label="Mot de passe" help="Au moins 8 caractères, sans accent.">
+            <Input
+              required
+              minLength={8}
+              maxLength={63}
+              autoComplete="off"
+              value={password}
+              onChange={(event) => setNetwork({ enabled, name, password: event.target.value })}
+            />
+          </Field>
+        </>
+      )}
+      {!enabled && !isOtherEnabled && (
+        <Message>Sans point d'accès ni Wi-Fi, ce site n'est plus accessible depuis un téléphone.</Message>
+      )}
+      <Message>{mutation.error?.message}</Message>
+      <Message style="success">{mutation.isSuccess && children}</Message>
+      <Button type="submit" isBusy={mutation.isPending}>
+        Enregistrer
+      </Button>
+    </form>
   )
 }
 

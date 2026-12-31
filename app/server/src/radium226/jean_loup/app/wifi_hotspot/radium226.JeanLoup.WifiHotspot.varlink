@@ -1,0 +1,22 @@
+# Creates a Wi-Fi network, to reach the website without any other one
+interface radium226.JeanLoup.WifiHotspot
+
+type Status(state: (off, on), name: ?string, address: ?string, clientCount: int)
+
+# Create the network, or create it again if the hotspot is already on. The channel is between 1 and 11. It has to be the
+# one of the Wi-Fi, because the card can only use one at a time
+method TurnOn(name: string, password: string, channel: ?int) -> ()
+
+method TurnOff() -> ()
+
+method GetStatus() -> (status: Status)
+
+error NoWifiCard()
+
+# Between 1 and 32 bytes
+error InvalidName()
+
+# WPA2 needs between 8 and 63 characters, without any accent
+error InvalidPassword()
+
+error WifiHotspotFailed(reason: string)

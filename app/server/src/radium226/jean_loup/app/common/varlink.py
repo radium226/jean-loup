@@ -3,6 +3,7 @@
 import os
 import re
 import signal
+import socket
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -69,6 +70,16 @@ def serve(service_name: str, interface_folder_path: Path, implementation: object
     # systemd gives the socket, so this address is only for the tests
     with _Server(f"unix:{socket_path(service_name)}", RequestHandler) as server:
         server.serve_forever()
+
+
+def is_disconnected(client: socket.socket) -> bool:
+    """Say if the caller has left, for the methods which reply several times."""
+    try:
+        return client.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT) == b""
+    except BlockingIOError:
+        return False
+    except OSError:
+        return True
 
 
 class _Server(varlink.ThreadingServer):

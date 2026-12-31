@@ -9,7 +9,10 @@ type Picture(
   thumbnailPath: string
 )
 
-type Hotspot(enabled: bool, name: string, password: string)
+# A Wi-Fi network
+type Network(enabled: bool, name: string, password: string)
+
+type WifiClientStatus(state: (off, connecting, connected, wrong_password), address: ?string)
 
 type TimeLapse(enabled: bool, intervalInMinutes: int, nextPictureAt: ?string)
 
@@ -23,16 +26,23 @@ method GetTimeLapse() -> (timeLapse: TimeLapse)
 # Without any date for the first picture, it's taken after one interval
 method SetTimeLapse(enabled: bool, intervalInMinutes: int, firstPictureAt: ?string) -> (timeLapse: TimeLapse)
 
-method GetHotspot() -> (hotspot: Hotspot)
+# The network that the machine creates
+method GetWifiHotspot() -> (wifiHotspot: Network)
 
-# The hotspot starts again just after the reply, which can go through it
-method SetHotspot(hotspot: Hotspot) -> ()
+# The hotspot restarts just after the reply, which can go through it
+method SetWifiHotspot(wifiHotspot: Network) -> ()
+
+# The network that the machine joins, like the one of a house
+method GetWifiClient() -> (wifiClient: Network)
+
+# The hotspot can also restart just after the reply, because it has to use the same channel
+method SetWifiClient(wifiClient: Network) -> ()
 
 # Make a video with the pictures of the time-lapse. It's slow, except when there is no new picture
 method GenerateVideo() -> (path: string)
 
 # The battery is unknown when the PiSugar doesn't respond
-method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: int)
+method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: int, wifiClient: WifiClientStatus)
 
 method PowerOff() -> ()
 
@@ -45,6 +55,8 @@ error NoPicture()
 error VideoFailed(reason: string)
 
 error InvalidTimeLapse(reason: string)
+
+error InvalidName()
 
 error InvalidPassword()
 

@@ -1,8 +1,8 @@
 [Unit]
-Description=Wi-Fi hotspot of Jean-Loup
+Description=Wi-Fi client of Jean-Loup
 
 [Socket]
-ListenStream=/run/jean-loup/radium226.JeanLoup.Hotspot
+ListenStream=/run/jean-loup/radium226.JeanLoup.WifiClient
 # Only for the controller, which is root
 SocketMode=0600
 FileDescriptorName=varlink
