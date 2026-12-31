@@ -90,7 +90,7 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     services = "camera pisugar website"
     users = machine.run(f"for name in {services}; do systemctl show --value -p User jean-loup-$name; done")
     assert users.splitlines() == ["jean-loup-camera", "jean-loup-pisugar", "jean-loup-website"]
-    camera_socket = "/run/jean-loup/io.github.radium226.JeanLoup.Camera"
+    camera_socket = "/run/jean-loup/radium226.JeanLoup.Camera"
     machine.run(f"! setpriv --reuid=jean-loup-website --regid=jean-loup --clear-groups test -w {camera_socket}")
 
     # What systemd runs at the very end

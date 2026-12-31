@@ -2,7 +2,7 @@
 Description=PiSugar of Jean-Loup
 
 [Socket]
-ListenStream=/run/jean-loup/io.github.radium226.JeanLoup.PiSugar
+ListenStream=/run/jean-loup/radium226.JeanLoup.PiSugar
 # Only for the controller, which is root
 SocketMode=0600
 FileDescriptorName=varlink

@@ -1,5 +1,5 @@
 # Decides everything. The website and the command only talk to it
-interface io.github.radium226.JeanLoup.Controller
+interface radium226.JeanLoup.Controller
 
 type Picture(
   id: string,

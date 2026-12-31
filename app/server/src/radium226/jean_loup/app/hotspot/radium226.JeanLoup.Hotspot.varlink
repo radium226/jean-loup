@@ -1,5 +1,5 @@
 # A Wi-Fi network, to reach the website without any other one
-interface io.github.radium226.JeanLoup.Hotspot
+interface radium226.JeanLoup.Hotspot
 
 # Start the hotspot, or start it again if it's already running
 method Start(name: string, password: string) -> ()

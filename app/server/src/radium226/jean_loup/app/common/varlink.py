@@ -1,6 +1,7 @@
 """How the services talk to each other: each one listens on a socket which has the name of its interface."""
 
 import os
+import re
 import signal
 import sys
 from collections.abc import Generator
@@ -9,8 +10,21 @@ from pathlib import Path
 from typing import Any
 
 import varlink
+from varlink import scanner
 
-INTERFACE_PREFIX = "io.github.radium226.JeanLoup"
+INTERFACE_PREFIX = "radium226.JeanLoup"
+
+
+class _Scanner(scanner.Scanner):
+    """Accepts all the names of the specification: the library refuses the digits before the first dot."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.patterns["interface-name"] = re.compile(r"[A-Za-z](-*[A-Za-z0-9])*(\.[A-Za-z0-9](-*[A-Za-z0-9])*)+")
+
+
+# The library has no setting for it
+scanner.Scanner = _Scanner  # ty: ignore[invalid-assignment]
 
 
 def interface_name(service_name: str) -> str:

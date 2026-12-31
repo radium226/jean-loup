@@ -1,5 +1,5 @@
 # Drives the PiSugar 3: its clock, its alarm, its battery and its button
-interface io.github.radium226.JeanLoup.PiSugar
+interface radium226.JeanLoup.PiSugar
 
 type Button(gesture: (single_tap, double_tap, long_tap))
 
