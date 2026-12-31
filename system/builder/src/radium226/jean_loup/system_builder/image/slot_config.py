@@ -24,7 +24,7 @@ def kernel_arguments(slot: Slot) -> list[str]:
 
 
 def write_slot_config(slot: Slot, rootfs_folder_path: Path, folder_path: Path) -> None:
-    """Write the files of the config partition of the slot, with the bg_setenv of the root filesystem."""
+    """Write the files of the boot partition of the slot, with the bg_setenv of the root filesystem."""
     # /tmp is only mounted there for the time of the command, so the root filesystem doesn't change
     with api_filesystems(rootfs_folder_path):
         run(
@@ -32,10 +32,10 @@ def write_slot_config(slot: Slot, rootfs_folder_path: Path, folder_path: Path) -
             f"--revision={slot.initial_revision}",
             # EFI Boot Guard has no watchdog driver for ARM, and refuses to boot if the timeout is not 0
             "--watchdog=0",
-            f"--kernel=C:{slot.config_label}:Image",
+            f"--kernel=C:{slot.boot_label}:Image",
             f"--args={' '.join(kernel_arguments(slot))}",
         )
         folder_path.mkdir()
         shutil.copy(rootfs_folder_path / "tmp/BGENV.DAT", folder_path)
     # How EFI Boot Guard finds the partition of the kernel
-    (folder_path / "EFILABEL").write_text(slot.config_label, encoding="utf-16-le")
+    (folder_path / "EFILABEL").write_text(slot.boot_label, encoding="utf-16-le")

@@ -57,7 +57,7 @@ def _provision(rootfs_folder_path: Path) -> None:
 
 
 def _move_kernel(rootfs_folder_path: Path, build_folder: BuildFolder) -> None:
-    """Take the kernel and its initramfs out of the root filesystem: they are on the config partitions."""
+    """Take the kernel and its initramfs out of the root filesystem: they are on the boot partitions."""
     boot_folder_path = rootfs_folder_path / "boot"
     build_folder.kernel_file_path.parent.mkdir(exist_ok=True)
     shutil.copy(boot_folder_path / "Image", build_folder.kernel_file_path)

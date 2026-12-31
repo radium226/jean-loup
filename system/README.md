@@ -126,7 +126,7 @@ So a change in one of these modules builds the root filesystem and the image aga
 
 1. If there is nothing to upgrade, it stops there
 2. It copies the slot which is running to the other one, without what was changed in memory since the boot
-3. It runs `pacman -Syu` in this copy, then copies the kernel and the initramfs to its config partition
+3. It runs `pacman -Syu` in this copy, then copies the kernel and the initramfs to its boot partition
 4. It reboots on this slot. If something inhibits the reboot (see `systemd-inhibit`), it waits for up to 5 minutes, then reboots anyway
 
 The slot which is running is never changed. So if a step fails, or if the power is cut, it's still the one which boots.

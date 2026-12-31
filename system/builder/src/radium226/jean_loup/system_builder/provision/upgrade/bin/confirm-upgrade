@@ -10,10 +10,10 @@ main()
 {
     # Only the slot which is running: the one with the highest revision could be another one
     [[ "$( </proc/cmdline )" =~ root=PARTLABEL=system-([ab]) ]]
-    declare config_folder_path="/run/confirm-upgrade"
-    mkdir -p "${config_folder_path}"
-    mount -t "vfat" "/dev/disk/by-partlabel/config-${BASH_REMATCH[1]}" "${config_folder_path}" # Private to the service
-    declare config_file_path="${config_folder_path}/BGENV.DAT"
+    declare boot_folder_path="/run/confirm-upgrade"
+    mkdir -p "${boot_folder_path}"
+    mount -t "vfat" "/dev/disk/by-partlabel/boot-${BASH_REMATCH[1]}" "${boot_folder_path}" # Private to the service
+    declare config_file_path="${boot_folder_path}/BGENV.DAT"
 
     declare ustate
     ustate="$( bg_printenv --filepath="${config_file_path}" --raw --output="ustate" )"

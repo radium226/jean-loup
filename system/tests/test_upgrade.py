@@ -69,7 +69,7 @@ def test_nothing_to_upgrade(start_machine: StartMachine, upgraded_image: Path) -
 
     # How many sectors have been written on each partition of the other slot
     command = (
-        "sync; for name in config-b system-b; do"
+        "sync; for name in boot-b system-b; do"
         " awk '{ print $7 }' /sys/class/block/$( basename $( realpath /dev/disk/by-partlabel/$name ) )/stat;"
         " done"
     )
@@ -114,7 +114,7 @@ def crash_kernel(machine: Machine) -> None:
 
 
 def remove_kernel(machine: Machine) -> None:
-    machine.run("mount /dev/disk/by-partlabel/config-a /mnt && rm /mnt/Image && umount /mnt")
+    machine.run("mount /dev/disk/by-partlabel/boot-a /mnt && rm /mnt/Image && umount /mnt")
 
 
 def erase_root(machine: Machine) -> None:

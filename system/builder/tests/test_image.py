@@ -11,7 +11,7 @@ def test_the_image_has_the_partitions_of_both_slots(tmp_path: Path) -> None:
 
     partitions = {partition.name: partition for partition in create_partitions(image_file_path)}
 
-    slot_partition_names = {name for slot in SLOTS for name in (slot.config_partition_name, slot.system_partition_name)}
+    slot_partition_names = {name for slot in SLOTS for name in (slot.boot_partition_name, slot.system_partition_name)}
     assert partitions.keys() == {"efi", "data"} | slot_partition_names
     assert partitions["efi"].size == 64 * 1024 * 1024
     assert partitions["efi"].start == 1024 * 1024

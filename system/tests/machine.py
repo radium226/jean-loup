@@ -81,17 +81,17 @@ class Machine:
     def slot_state(self, slot: str) -> dict[str, int]:
         """What EFI Boot Guard knows about the slot."""
         command = "bg_printenv --filepath=/mnt/BGENV.DAT --raw --output=revision,ustate,in_progress"
-        output = self.run(self._with_config(slot, command))
+        output = self.run(self._with_boot_partition(slot, command))
         return {name.lower(): int(value) for name, value in re.findall(r"^(\w+)=(\d+)$", output, re.MULTILINE)}
 
     def change_slot_state(self, slot: str, **values: int) -> None:
         options = " ".join(f"--{name}={value}" for name, value in values.items())
-        self.run(self._with_config(slot, f"bg_setenv --filepath=/mnt/BGENV.DAT --preserve {options}"))
+        self.run(self._with_boot_partition(slot, f"bg_setenv --filepath=/mnt/BGENV.DAT --preserve {options}"))
 
     def run_in_slot(self, slot: str, command: str) -> None:
         """The current folder is the root of the slot, which can't be the one which is running."""
         self.run(f"mount /dev/disk/by-partlabel/system-{slot} /mnt && ( cd /mnt && {command} ) && umount /mnt")
 
     @staticmethod
-    def _with_config(slot: str, command: str) -> str:
-        return f"mount /dev/disk/by-partlabel/config-{slot} /mnt && {command} && umount /mnt"
+    def _with_boot_partition(slot: str, command: str) -> str:
+        return f"mount /dev/disk/by-partlabel/boot-{slot} /mnt && {command} && umount /mnt"

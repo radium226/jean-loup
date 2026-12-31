@@ -44,7 +44,7 @@ def build_image(build_folder: BuildFolder) -> None:
         shutil.copy(build_folder.rootfs_folder_path / U_BOOT_PATH, build_folder.u_boot_file_path)
         _fill_efi_partition(build_folder)
         for slot in SLOTS:
-            _fill_config_partition(build_folder, slot)
+            _fill_boot_partition(build_folder, slot)
             _fill_system_partition(build_folder, slot)
         _fill_data_partition(build_folder)
 
@@ -70,13 +70,13 @@ def _fill_efi_partition(build_folder: BuildFolder) -> None:
     )
 
 
-def _fill_config_partition(build_folder: BuildFolder, slot: Slot) -> None:
+def _fill_boot_partition(build_folder: BuildFolder, slot: Slot) -> None:
     """Contains what EFI Boot Guard needs to boot the slot."""
-    slot_config_folder_path = build_folder.partitions_folder_path / f"{slot.config_partition_name}-content"
+    slot_config_folder_path = build_folder.partitions_folder_path / f"{slot.boot_partition_name}-content"
     write_slot_config(slot, build_folder.rootfs_folder_path, slot_config_folder_path)
     create_fat(
-        build_folder.partitions_folder_path / slot.config_partition_name,
-        label=slot.config_label,
+        build_folder.partitions_folder_path / slot.boot_partition_name,
+        label=slot.boot_label,
         files={
             "EFILABEL": slot_config_folder_path / "EFILABEL",
             "BGENV.DAT": slot_config_folder_path / "BGENV.DAT",

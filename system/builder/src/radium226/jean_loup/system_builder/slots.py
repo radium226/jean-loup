@@ -14,13 +14,13 @@ class Slot:
         return f"system-{self.name}"
 
     @property
-    def config_partition_name(self) -> str:
+    def boot_partition_name(self) -> str:
         """The partition which contains the kernel, and the configuration of EFI Boot Guard."""
-        return f"config-{self.name}"
+        return f"boot-{self.name}"
 
     @property
-    def config_label(self) -> str:
-        return self.config_partition_name.upper()
+    def boot_label(self) -> str:
+        return self.boot_partition_name.upper()
 
 
 SLOTS = (
