@@ -8,8 +8,15 @@ arch=(any)
 url="https://sr.ht/~radium226/jean-loup"
 # They are installed in the first layer of the system, so a change here builds all the layers again
 depends=(
+    ffmpeg-small
+    hostapd
+    iw
     python
+    python-cherrypy
     python-click
+    python-pillow
+    python-varlink
+    rpicam-apps
 )
 makedepends=(
     python-hatchling
@@ -30,4 +37,22 @@ package()
 {
     cd "radium226_jean_loup-${pkgver}"
     python -m installer --destdir="${pkgdir}" dist/*.whl
+
+    declare systemd_folder_path="${pkgdir}/usr/lib/systemd"
+    install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket}
+    install -D -m 644 systemd/hotspot.network "${systemd_folder_path}/network/50-jean-loup-hotspot.network"
+    install -D -m 755 systemd/cut-power.shutdown "${systemd_folder_path}/system-shutdown/jean-loup-cut-power"
+    install -D -m 644 systemd/sysusers.conf "${pkgdir}/usr/lib/sysusers.d/jean-loup.conf"
+    install -D -m 644 systemd/modules.conf "${pkgdir}/usr/lib/modules-load.d/jean-loup.conf"
+    install -D -m 644 systemd/devices.rules "${pkgdir}/usr/lib/udev/rules.d/70-jean-loup.rules"
+
+    # Enabled as soon as the package is installed
+    declare unit
+    install -d "${systemd_folder_path}/system/"{sockets,multi-user}.target.wants
+    for unit in jean-loup-{camera,pisugar,hotspot,controller}.socket; do
+        ln -s "../${unit}" "${systemd_folder_path}/system/sockets.target.wants/${unit}"
+    done
+    for unit in jean-loup-{controller,website}.service; do
+        ln -s "../${unit}" "${systemd_folder_path}/system/multi-user.target.wants/${unit}"
+    done
 }

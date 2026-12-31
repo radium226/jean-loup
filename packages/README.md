@@ -4,6 +4,7 @@ The packages which Arch Linux ARM doesn't have, or not in the right version. The
 
 * [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi
 * [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
+* [`ffmpeg-small`](./ffmpeg-small/PKGBUILD): `ffmpeg`, which can only make the video of the time-lapse. The one of Arch Linux ARM needs about 140 other packages, so 500 MB more in each slot
 * [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU. It starts the watchdog
 * [`efibootguard`](./efibootguard/PKGBUILD): the bootloader which chooses the slot, and its tools (`bg_setenv` and `bg_printenv`)
 * [`jean-loup`](./jean-loup/PKGBUILD): the application, whose code is in [`app`](../app/). `mise //app:build` creates the archive that its `PKGBUILD` uses
@@ -36,6 +37,7 @@ The compiler is the slowest program to emulate. So `distcc` gives the files to t
 | --- | --- | --- |
 | `libcamera-rpi` | 5 min 15 s | 18 min 57 s |
 | `rpicam-apps` | 2 min 1 s | 6 min 5 s |
+| `ffmpeg-small` | 5 min 41 s | not measured |
 | `u-boot` | 7 min 16 s | 12 min 4 s |
 | `efibootguard` | 2 min 41 s | 2 min 46 s |
 

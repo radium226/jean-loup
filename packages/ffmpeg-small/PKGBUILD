@@ -1,0 +1,52 @@
+# Only what the video of the time-lapse needs. The ffmpeg of Arch Linux ARM can read and write everything, so it
+# depends on about 140 other packages (Mesa, LLVM...), which don't leave enough space in a slot of the disk.
+
+pkgname=ffmpeg-small
+pkgver=9.1
+pkgrel=1
+pkgdesc="ffmpeg which only makes H.264 videos from JPEG pictures"
+arch=(aarch64)
+url="https://ffmpeg.org"
+license=(GPL-2.0-or-later)
+depends=(
+    glibc
+    libx264.so
+)
+makedepends=(x264)
+provides=(ffmpeg)
+conflicts=(ffmpeg)
+
+source=("${url}/releases/ffmpeg-${pkgver}.tar.xz")
+sha256sums=(1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433)
+
+build()
+{
+    cd "ffmpeg-${pkgver}"
+    # See _run_ffmpeg in the application (controller/video.py)
+    ./configure \
+        --prefix=/usr \
+        --disable-autodetect \
+        --disable-debug \
+        --disable-doc \
+        --disable-everything \
+        --disable-ffplay \
+        --disable-ffprobe \
+        --disable-network \
+        --enable-gpl \
+        --enable-libx264 \
+        --enable-decoder=mjpeg \
+        --enable-demuxer=image2pipe \
+        --enable-encoder=libx264 \
+        --enable-filter=format,scale \
+        --enable-muxer=mp4 \
+        --enable-parser=mjpeg \
+        --enable-protocol=file,pipe
+    make
+}
+
+package()
+{
+    cd "ffmpeg-${pkgver}"
+    # The libraries are inside the program
+    install -D -m 755 -t "${pkgdir}/usr/bin" ffmpeg
+}
