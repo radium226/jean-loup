@@ -2,9 +2,12 @@
 name = "radium226-jean-loup"
 version = "0.1.0"
 description = "Take time-lapses of plants with a Raspberry Pi"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
+    "cherrypy>=18.10.0",
     "click>=8.3.0",
+    "pillow>=12.0.0",
+    "varlink>=31.0.0",
 ]
 
 [build-system]
@@ -15,13 +18,47 @@ build-backend = "hatchling.build"
 sources = ["src"]
 only-include = ["src/radium226/jean_loup/app"]
 
+[tool.hatch.build]
+# They are built from the website folder just before, so git ignores them
+artifacts = ["src/radium226/jean_loup/app/website/static"]
+
 [dependency-groups]
 dev = [
-    "pytest>=8.4.2",
+    "pytest>=9.2.0",
+    "ruff==0.17.8",
+    "ty==1.5.0",
 ]
 
 [project.scripts]
-jean-loup = "radium226.jean_loup.app:app"
+jean-loup = "radium226.jean_loup.app.command:cli"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+namespace-packages = ["src/radium226", "src/radium226/jean_loup"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # Conflicts with the formatter
+    "CPY001", # No copyright at the top of the files
+    "D", # The names are enough most of the time
+    "EM", # The messages of the exceptions are easier to read where they are raised
+    "S603", # Running other programs is needed: rpicam-still, hostapd...
+    "S607", # The programs are the ones of the PATH
+    "TRY003", # Same as EM
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/service.py" = [
+    "N802", # The methods have the names of the varlink interface
+    "N803", # And so do their arguments
+]
+"tests/*" = [
+    "INP001", # Not a package
+    "N802", # Same as service.py, for the fake services
+    "PLR2004", # The expected values are easier to read where they are
+    "S101", # pytest needs assert
+]
