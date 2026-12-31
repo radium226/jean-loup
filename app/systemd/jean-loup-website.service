@@ -5,6 +5,8 @@ After=jean-loup-controller.service network.target
 RequiresMountsFor=/data/app
 
 [Service]
+# Only started once it can reply, so an upgrade which breaks it is not confirmed
+Type=notify
 ExecStart=/usr/bin/python -m radium226.jean_loup.app.website
 Restart=on-failure
 RestartSec=5

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import cherrypy
 
+from radium226.jean_loup.app.common.systemd import notify_ready
 from radium226.jean_loup.app.website.api import Api
 
 STATIC_FOLDER_PATH = Path(__file__).with_name("static")
@@ -28,7 +29,8 @@ def serve(host: str, port: int, data_folder_path: Path) -> None:
     cherrypy.tree.graft(root, "")
     cherrypy.tree.mount(Api(), "/api")
     cherrypy.engine.signals.subscribe()  # ty: ignore[missing-attribute]
-    cherrypy.engine.start()
+    cherrypy.engine.start()  # It returns once the port is open
+    notify_ready()
     cherrypy.engine.block()
 
 

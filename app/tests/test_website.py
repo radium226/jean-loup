@@ -12,6 +12,7 @@ from fakes.pisugar import create_fake_pisugar
 
 from radium226.jean_loup.app.command import cli
 from radium226.jean_loup.app.common.dates import format_date
+from radium226.jean_loup.app.common.systemd import notify_ready
 
 JSON = {"Content-Type": "application/json"}
 
@@ -56,6 +57,15 @@ def website(tmp_path: Path, start_service: StartService) -> Website:
     website = Website(port)
     wait_until(website.is_ready)
     return website
+
+
+def test_systemd_knows_when_the_website_is_ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as systemd:
+        monkeypatch.chdir(tmp_path)  # The path of a socket can't be long
+        systemd.bind("notify")
+        monkeypatch.setenv("NOTIFY_SOCKET", "notify")
+        notify_ready()
+        assert systemd.recv(100) == b"READY=1"
 
 
 def test_pictures(website: Website) -> None:
