@@ -6,8 +6,9 @@ import GalleryPage from './pages/GalleryPage'
 import SettingsPage from './pages/SettingsPage'
 import VideoPage from './pages/VideoPage'
 
+const HOME_PAGE = { hash: '#camera', emoji: '📸', title: 'Appareil photo', Page: CameraPage }
 const PAGES = [
-  { hash: '#camera', emoji: '📸', title: 'Appareil photo', Page: CameraPage },
+  HOME_PAGE,
   { hash: '#gallery', emoji: '🎞️', title: 'Galerie', Page: GalleryPage },
   { hash: '#video', emoji: '🎬', title: 'Time-lapse', Page: VideoPage },
   { hash: '#settings', emoji: '⚙️', title: 'Réglages', Page: SettingsPage },
@@ -15,7 +16,7 @@ const PAGES = [
 
 export default function App() {
   const hash = useHash()
-  const currentPage = PAGES.find((page) => page.hash === hash) ?? PAGES[0]!
+  const currentPage = PAGES.find((page) => page.hash === hash) ?? HOME_PAGE
   return (
     <div className="mx-auto min-h-dvh max-w-5xl pb-20 sm:pb-8">
       <header className="flex items-center justify-between bg-green-900 px-4 py-3 text-white sm:mt-4 sm:rounded-2xl sm:px-6">

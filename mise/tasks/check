@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Check the scripts and the PKGBUILD files with shellcheck, the Python projects with ruff and ty, and run their fast tests"
+#MISE description="Check the scripts and the PKGBUILD files with shellcheck, the Python projects with ruff and ty, the UI with TypeScript and Biome, and run the fast tests"
+#MISE depends=["//app:check:ui"]
 
 set -euEo pipefail
 

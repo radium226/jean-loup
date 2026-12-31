@@ -1,23 +1,26 @@
-import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { useAction, useResource } from '../actions'
-import { client, type Picture } from '../client'
+import { client } from '../client'
 import Button from '../components/Button'
 import Message from '../components/Message'
 import { formatDateAndTime } from '../dates'
+import { picturesQuery } from '../queries'
 
 export default function CameraPage() {
-  const { value: pictures, error } = useResource(client.listPictures)
-  const [newPicture, setNewPicture] = useState<Picture | null>(null)
-  const takePicture = useAction(async () => setNewPicture(await client.takePicture()))
+  const queryClient = useQueryClient()
+  const pictures = useQuery(picturesQuery)
+  const takePicture = useMutation({
+    mutationFn: client.takePicture,
+    onSuccess: () => queryClient.invalidateQueries(picturesQuery),
+  })
 
-  const picture = newPicture ?? pictures?.at(-1)
+  const picture = takePicture.data ?? pictures.data?.at(-1)
   return (
     <div className="space-y-4">
       <figure className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
         <div className="flex aspect-4/3 items-center justify-center bg-stone-200">
           {picture ? (
-            <img src={picture.url} alt="La dernière photo" className="size-full object-contain" />
+            <img src={picture.url} alt="La plante" className="size-full object-contain" />
           ) : (
             <span className="text-7xl">🪴</span>
           )}
@@ -26,9 +29,9 @@ export default function CameraPage() {
           {picture ? `Prise le ${formatDateAndTime(picture.takenAt)}` : "Il n'y a pas encore de photo"}
         </figcaption>
       </figure>
-      <Message>{takePicture.error ?? error}</Message>
-      <Button onClick={takePicture.run} isBusy={takePicture.isRunning}>
-        {takePicture.isRunning ? 'Ne bougez plus…' : 'Prendre une photo'}
+      <Message>{(takePicture.error ?? pictures.error)?.message}</Message>
+      <Button onClick={() => takePicture.mutate()} isBusy={takePicture.isPending}>
+        {takePicture.isPending ? 'Ne bougez plus…' : 'Prendre une photo'}
       </Button>
     </div>
   )

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Check the types of the UI, its code and its format"
+#MISE dir="{{config_root}}/ui"
+#MISE depends=["build:ui"]
+
+# The build has just installed the dependencies
+exec npm run check

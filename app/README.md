@@ -9,6 +9,7 @@ mise run start # Starts everything on this computer, with fake devices: http://l
 mise run build # Creates the wheel and the sdist in server/dist/, with the UI
 mise run clean # Removes what is built
 
+mise run check:ui # The types, the code and the format of the UI
 mise x -- uv run --directory server pytest
 ```
 
@@ -84,4 +85,4 @@ The tests start the real services, on their real sockets. The devices are replac
 
 What needs a real system (users, Wi-Fi, I2C, power off) is tested in QEMU: see [`system`](../system/README.md#tests).
 
-To work on the UI, run `mise run start`, then `npm run dev` in [`ui`](./ui/): it's refreshed at each change.
+To work on the UI, run `mise run start`, then `npm run dev` in [`ui`](./ui/): it's refreshed at each change. `npm run fix` formats it.

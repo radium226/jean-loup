@@ -1,0 +1,24 @@
+// What is read from the machine. The pages share it, and it's read again when they are shown
+
+import { QueryClient, queryOptions } from '@tanstack/react-query'
+
+import { client } from './client'
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    // The Wi-Fi of the machine has no access to the Internet, so the browser can believe that it's offline
+    queries: { networkMode: 'always', retry: 1 },
+    mutations: { networkMode: 'always' },
+  },
+})
+
+export const statusQuery = queryOptions({
+  queryKey: ['status'],
+  queryFn: client.getStatus,
+  refetchInterval: 30_000,
+})
+export const picturesQuery = queryOptions({ queryKey: ['pictures'], queryFn: client.listPictures })
+
+// The forms start with these values, so they must never be old ones: nothing is kept once the page is closed
+export const timeLapseQuery = queryOptions({ queryKey: ['time-lapse'], queryFn: client.getTimeLapse, gcTime: 0 })
+export const hotspotQuery = queryOptions({ queryKey: ['hotspot'], queryFn: client.getHotspot, gcTime: 0 })

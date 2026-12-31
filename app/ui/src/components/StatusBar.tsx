@@ -1,12 +1,13 @@
-import { useResource } from '../actions'
-import { client } from '../client'
+import { useQuery } from '@tanstack/react-query'
+
+import { statusQuery } from '../queries'
 
 const GIGABYTE = 1024 ** 3
 // Less than what the machine needs to take a picture
 const FULL = 100 * 1024 ** 2
 
 export default function StatusBar() {
-  const { value: status } = useResource(client.getStatus, 30)
+  const { data: status } = useQuery(statusQuery)
   if (!status) {
     return null
   }

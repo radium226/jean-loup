@@ -46,7 +46,7 @@ async function call<T>(method: string, path: string, content?: object): Promise<
       body: method === 'GET' ? undefined : JSON.stringify(content ?? {}),
     })
   } catch {
-    throw new Error("Jean-Loup ne répond pas. Êtes-vous toujours connecté à son Wi-Fi ?")
+    throw new Error('Jean-Loup ne répond pas. Êtes-vous toujours connecté à son Wi-Fi ?')
   }
   const result = await response.json()
   if (!response.ok) {

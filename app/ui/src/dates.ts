@@ -2,7 +2,12 @@
 
 const DATE_AND_TIME = new Intl.DateTimeFormat('fr', { dateStyle: 'long', timeStyle: 'short' })
 const MONTH = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' })
-const SHORT_DATE_AND_TIME = new Intl.DateTimeFormat('fr', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+const SHORT_DATE_AND_TIME = new Intl.DateTimeFormat('fr', {
+  weekday: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 
 export const formatDateAndTime = (date: string) => DATE_AND_TIME.format(new Date(date))
 export const formatMonth = (date: string) => MONTH.format(new Date(date))

@@ -1,20 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 
-import { useResource } from '../actions'
-import { client, type Picture } from '../client'
+import type { Picture } from '../client'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
 import { formatDateAndTime, formatMonth, formatShortDateAndTime } from '../dates'
+import { picturesQuery } from '../queries'
 
 export default function GalleryPage() {
-  const { value: pictures, error } = useResource(client.listPictures)
+  const { data: pictures, error } = useQuery(picturesQuery)
   const [selectedPicture, setSelectedPicture] = useState<Picture | null>(null)
 
-  if (error) {
-    return <Message>{error}</Message>
-  }
   if (!pictures) {
-    return <Spinner />
+    return error ? <Message>{error.message}</Message> : <Spinner />
   }
   if (pictures.length === 0) {
     return <p className="py-16 text-center text-stone-500">Il n'y a pas encore de photo.</p>
@@ -34,7 +32,7 @@ export default function GalleryPage() {
                 >
                   <img
                     src={picture.thumbnailUrl}
-                    alt={`Photo du ${formatDateAndTime(picture.takenAt)}`}
+                    alt={`La plante, le ${formatDateAndTime(picture.takenAt)}`}
                     loading="lazy"
                     className="aspect-4/3 w-full object-cover transition group-hover:scale-105"
                   />
@@ -54,31 +52,34 @@ export default function GalleryPage() {
 }
 
 function FullPicture({ picture, onClose }: { picture: Picture; onClose: () => void }) {
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
+  const dialog = useRef<HTMLDialogElement>(null)
+  // The browser then keeps the focus inside, and closes it with Escape
+  useEffect(() => dialog.current?.showModal(), [])
 
   return (
-    <div role="dialog" aria-modal="true" onClick={onClose} className="fixed inset-0 z-20 flex flex-col bg-black/90 text-white">
-      <div className="flex items-center justify-between px-4 py-3">
-        <span>{formatDateAndTime(picture.takenAt)}</span>
-        <button type="button" aria-label="Fermer" className="cursor-pointer px-2 text-2xl">
-          ×
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-label={`Photo du ${formatDateAndTime(picture.takenAt)}`}
+      className="fixed inset-0 m-0 size-full max-h-none max-w-none bg-black/90 text-white"
+    >
+      <form method="dialog" className="flex h-full flex-col">
+        <div className="flex items-center justify-between px-4 py-3">
+          <span>{formatDateAndTime(picture.takenAt)}</span>
+          <button type="submit" aria-label="Fermer" className="cursor-pointer px-2 text-2xl">
+            ×
+          </button>
+        </div>
+        {/* A tap anywhere on the picture also closes it */}
+        <button type="submit" tabIndex={-1} aria-hidden="true" className="min-h-0 flex-1 pb-4">
+          <img src={picture.url} alt="" className="size-full object-contain" />
         </button>
-      </div>
-      <img src={picture.url} alt="" className="min-h-0 flex-1 object-contain pb-4" />
-    </div>
+      </form>
+    </dialog>
   )
 }
 
 // From the latest to the oldest
 function groupByMonth(pictures: Picture[]): [string, Picture[]][] {
-  const picturesByMonth = new Map<string, Picture[]>()
-  for (const picture of [...pictures].reverse()) {
-    const month = formatMonth(picture.takenAt)
-    picturesByMonth.set(month, [...(picturesByMonth.get(month) ?? []), picture])
-  }
-  return [...picturesByMonth]
+  return [...Map.groupBy(pictures.toReversed(), (picture) => formatMonth(picture.takenAt))]
 }
