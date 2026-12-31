@@ -96,7 +96,7 @@ def test_the_alarm_takes_a_picture_and_powers_off(machine: Machine) -> None:
     alarm_at = datetime.now(UTC).replace(microsecond=0) - timedelta(seconds=75)
     machine.plan(next_picture_at=alarm_at, alarm_at=alarm_at)
     controller = machine.boot()
-    assert [picture.intent for picture in controller.pictures.list()] == [Intent.TIME_LAPSE]
+    assert [picture.intent for picture in controller.pictures.list_all()] == [Intent.TIME_LAPSE]
     assert controller.settings.time_lapse.next_picture_at == alarm_at + DAY
     assert machine.pisugar.read_alarm() == alarm_at.time()
     assert is_powered_off(controller)
@@ -108,7 +108,7 @@ def test_the_machine_powers_off_even_if_the_camera_fails(machine: Machine) -> No
     alarm_at = datetime.now(UTC).replace(microsecond=0)
     machine.plan(next_picture_at=alarm_at, alarm_at=alarm_at)
     controller = machine.boot()
-    assert controller.pictures.list() == []
+    assert controller.pictures.list_all() == []
     assert controller.settings.time_lapse.next_picture_at == alarm_at + DAY
     assert is_powered_off(controller)
 
@@ -122,7 +122,7 @@ def test_an_interval_of_25_hours(machine: Machine) -> None:
     # The next day, the alarm rings but nothing is due
     machine.plan(next_picture_at=now + DAY, alarm_at=now, intervalInMinutes=25 * 60)
     controller = machine.boot()
-    assert len(controller.pictures.list()) == 1
+    assert len(controller.pictures.list_all()) == 1
     assert is_powered_off(controller)
 
 
@@ -130,7 +130,7 @@ def test_the_machine_stays_on_when_somebody_starts_it(machine: Machine) -> None:
     now = datetime.now(UTC)
     machine.plan(next_picture_at=now + timedelta(hours=5), alarm_at=now + timedelta(hours=5))
     controller = machine.boot()
-    assert controller.pictures.list() == []
+    assert controller.pictures.list_all() == []
     assert not is_powered_off(controller)
     assert machine.is_hotspot_started
 
@@ -139,7 +139,7 @@ def test_a_disabled_time_lapse_does_nothing(machine: Machine) -> None:
     now = datetime.now(UTC)
     machine.plan(next_picture_at=now - DAY, alarm_at=None, enabled=False)
     controller = machine.boot()
-    assert controller.pictures.list() == []
+    assert controller.pictures.list_all() == []
     assert not is_powered_off(controller)
 
 
@@ -148,7 +148,7 @@ def test_the_machine_stays_on_when_the_pisugar_does_not_respond(machine: Machine
     machine.plan(next_picture_at=now, alarm_at=now)
     (machine.state_folder_path / "registers.json").unlink()
     controller = machine.boot()
-    assert len(controller.pictures.list()) == 1
+    assert len(controller.pictures.list_all()) == 1
     assert not is_powered_off(controller)
     assert controller.get_status().battery_percentage is None
 
@@ -162,7 +162,7 @@ def test_the_button(machine: Machine) -> None:
     assert not controller.settings.time_lapse.enabled
     assert machine.pisugar.read_alarm() is None
     controller.handle_gesture("single_tap")
-    assert [picture.intent for picture in controller.pictures.list()] == [Intent.AD_HOC]
+    assert [picture.intent for picture in controller.pictures.list_all()] == [Intent.AD_HOC]
 
 
 def test_the_first_settings_are_only_imported_once(machine: Machine) -> None:

@@ -113,7 +113,7 @@ def _wait_until_enabled(process: subprocess.Popen[str]) -> None:
     raise HotspotFailedError(last_line)
 
 
-def _read_lines(process: subprocess.Popen[str], lines: "Queue[str | None]") -> None:
+def _read_lines(process: subprocess.Popen[str], lines: Queue[str | None]) -> None:
     """Read everything until the end, because hostapd would stop if nobody did. The logs also contain it."""
     if process.stdout is not None:
         for line in process.stdout:

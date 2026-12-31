@@ -32,7 +32,7 @@ class ControllerService:
             return {"picture": _format_picture(self.controller.take_picture())}
 
     def ListPictures(self) -> Reply:
-        return {"pictures": [_format_picture(picture) for picture in self.controller.pictures.list()]}
+        return {"pictures": [_format_picture(picture) for picture in self.controller.pictures.list_all()]}
 
     def GetTimeLapse(self) -> Reply:
         return {"timeLapse": _format_time_lapse(self.controller.settings.time_lapse)}

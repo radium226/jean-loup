@@ -23,7 +23,7 @@ class TimeLapse:
     def is_picture_due(self, now: datetime) -> bool:
         return self.enabled and self.next_picture_at is not None and self.next_picture_at <= now
 
-    def after_picture(self, now: datetime) -> "TimeLapse":
+    def after_picture(self, now: datetime) -> TimeLapse:
         """Return the time-lapse with the date of its next picture. The ones which were missed are skipped."""
         if self.next_picture_at is None:
             return replace(self, next_picture_at=now + self.interval)

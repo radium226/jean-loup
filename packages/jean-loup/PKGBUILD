@@ -12,11 +12,12 @@ depends=(
     hostapd
     iw
     python
-    python-cherrypy
     python-click
     python-pillow
+    python-starlette
     python-varlink
     rpicam-apps
+    uvicorn
 )
 makedepends=(
     python-hatchling

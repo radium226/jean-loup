@@ -9,10 +9,12 @@ import pytest
 from click.testing import CliRunner
 from conftest import StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
+from starlette.testclient import TestClient
 
 from radium226.jean_loup.app.command import cli
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.systemd import notify_ready
+from radium226.jean_loup.app.website.server import create_app, open_port
 
 JSON = {"Content-Type": "application/json"}
 
@@ -79,6 +81,20 @@ def test_pictures(website: Website) -> None:
         assert content.startswith(b"\xff\xd8")  # JPEG
 
 
+def test_a_browser_can_read_a_part_of_a_file(website: Website) -> None:
+    # Safari only plays the videos of the servers which allow it
+    picture = website.call("POST", "pictures")
+    assert isinstance(picture, dict)
+    status, content = website.request("GET", picture["url"], Range="bytes=0-1")
+    assert (status, content) == (HTTPStatus.PARTIAL_CONTENT, b"\xff\xd8")
+
+
+def test_the_ui(website: Website) -> None:
+    status, content = website.request("GET", "/")
+    assert status == HTTPStatus.OK
+    assert b"<title>Jean-Loup</title>" in content
+
+
 def test_settings(website: Website) -> None:
     next_picture_at = format_date(datetime.now(UTC) + timedelta(hours=3))
     time_lapse = {"enabled": True, "intervalInMinutes": 1500, "firstPictureAt": next_picture_at}
@@ -108,6 +124,27 @@ def test_another_website_cannot_use_the_machine(website: Website) -> None:
     status, _ = website.request("POST", "/api/pictures", **{"Content-Type": "text/plain"})
     assert status == HTTPStatus.UNSUPPORTED_MEDIA_TYPE
     assert website.call("GET", "pictures") == []
+
+
+def test_invalid_requests(website: Website) -> None:
+    for content in ([], {}, {"enabled": True}, {"enabled": True, "intervalInMinutes": 5, "unknown": 1}):
+        assert website.request("PUT", "/api/time-lapse", content)[0] == HTTPStatus.BAD_REQUEST
+    status, body = website.request("PUT", "/api/time-lapse", {"enabled": True, "intervalInMinutes": "five"})
+    assert (status, json.loads(body)["error"]) == (HTTPStatus.BAD_REQUEST, "InvalidParameter")
+    assert website.request("GET", "/api/unknown")[0] == HTTPStatus.NOT_FOUND
+    assert website.request("DELETE", "/api/pictures")[0] == HTTPStatus.METHOD_NOT_ALLOWED
+
+
+def test_the_controller_is_not_running(tmp_path: Path, sockets_folder: None) -> None:  # noqa: ARG001
+    with TestClient(create_app(tmp_path)) as client:
+        response = client.get("/api/status")
+    assert (response.status_code, response.json()["error"]) == (HTTPStatus.SERVICE_UNAVAILABLE, "NotRunning")
+
+
+def test_an_ipv6_address_also_accepts_ipv4() -> None:
+    with open_port("::", 0) as server_socket:
+        port = server_socket.getsockname()[1]
+        socket.create_connection(("127.0.0.1", port), timeout=5).close()
 
 
 def test_the_command(website: Website) -> None:

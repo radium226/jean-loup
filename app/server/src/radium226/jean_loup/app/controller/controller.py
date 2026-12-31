@@ -107,7 +107,7 @@ class Controller:
                 self.store.save(first_settings)
                 self.store.mark_as_imported(self.first_settings_file_path)
                 logger.info("The settings of the settings partition are imported")
-        except (OSError, ValueError, TypeError, AttributeError, InvalidTimeLapseError, InvalidPasswordError):
+        except OSError, ValueError, TypeError, AttributeError, InvalidTimeLapseError, InvalidPasswordError:
             logger.exception("The settings of the settings partition are ignored")
         return self.store.load()
 
@@ -224,7 +224,7 @@ class Controller:
                     self.set_time_lapse(enabled=False, interval=interval, first_picture_at=None)
                 case "long_tap":
                     self.set_time_lapse(enabled=True, interval=interval, first_picture_at=now() + interval)
-        except (ServiceFailedError, DiskFullError):
+        except ServiceFailedError, DiskFullError:
             logger.exception("The gesture has failed")
 
     # What the website and the command ask for
@@ -239,7 +239,7 @@ class Controller:
 
     def generate_video(self) -> Path:
         with self.video_lock:
-            pictures = [picture for picture in self.pictures.list() if picture.intent is Intent.TIME_LAPSE]
+            pictures = [picture for picture in self.pictures.list_all() if picture.intent is Intent.TIME_LAPSE]
             if not pictures:
                 raise NoPictureError
             self.pictures.check_free_space()

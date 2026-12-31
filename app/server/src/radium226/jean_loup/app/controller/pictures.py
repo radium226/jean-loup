@@ -68,7 +68,7 @@ class Pictures:
             write_file(picture.file_path, content)
         return picture
 
-    def list(self) -> list[Picture]:
+    def list_all(self) -> list[Picture]:
         """Return all of them, from the oldest to the latest."""
         pictures = [_parse(path, self.thumbnails_folder_path) for path in self.pictures_folder_path.glob("[!.]*.jpg")]
         return sorted(pictures, key=lambda picture: picture.taken_at)

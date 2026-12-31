@@ -2,11 +2,12 @@
 name = "radium226-jean-loup"
 version = "0.1.0"
 description = "Take time-lapses of plants with a Raspberry Pi"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
-    "cherrypy>=18.10.0",
     "click>=8.3.0",
     "pillow>=12.0.0",
+    "starlette>=1.11.0",
+    "uvicorn>=0.54.0",
     "varlink>=31.0.0",
 ]
 
@@ -28,6 +29,7 @@ artifacts = ["src/radium226/jean_loup/app/website/static"]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.0", # For the test client of Starlette
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
     "ruff==0.17.8",
@@ -54,6 +56,7 @@ ignore = [
     "EM", # The messages of the exceptions are easier to read where they are raised
     "S603", # Running other programs is needed: rpicam-still, hostapd...
     "S607", # The programs are the ones of the PATH
+    "TC", # Importing a type costs nothing here, and a block only for them is harder to read
     "TRY003", # Same as EM
 ]
 
