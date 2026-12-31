@@ -17,7 +17,7 @@ There are two Python projects:
 The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed. They only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`):
 
 * `build:u-boot` and `build:efibootguard`: the bootloaders, which are cross-compiled on the host
-* `build:rootfs`: the packages and their customization
+* `build:rootfs`: the packages and their customization. It also needs [our own packages](../packages/), which are built first
 * `build:image`: the disk image
 
 A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
@@ -53,6 +53,7 @@ The other tools depend on the host. On Arch Linux, the following packages are ne
 
 * For the image: `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
 * For the bootloaders: `aarch64-linux-gnu-gcc` `autoconf-archive` `base-devel` `bc` `pciutils` `python` `python-pyelftools` `python-setuptools` `swig`
+* For [our own packages](../packages/), optional: `distcc`, which makes their build about 3 times faster
 
 ### Without root
 
@@ -96,13 +97,15 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 
 * `cli`: the commands. They only read the arguments, and call the other packages
 * `bootloaders`: compiles U-Boot and EFI Boot Guard, and configures the slots
+* `packages`: builds [our own packages](../packages/)
 * `rootfs`: installs the packages of `packages.txt`
 * `customization`: customizes them, see [below](#customization)
 * `image`: puts everything in the partitions of `partitions.sfdisk`
 * `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
 
-The modules next to these packages are shared by the steps of the build:
+What is next to these packages is shared by the steps of the build:
 
+* `arch_linux`: installs packages in a folder with pacman, and lets their programs run there
 * `shell`: runs the other programs, logs them, and stops the build when one of them fails
 * `build_folder`: where each step writes its outputs, and finds the ones of the others
 * `download_cache`: downloads the sources, and checks them
@@ -110,7 +113,7 @@ The modules next to these packages are shared by the steps of the build:
 * `namespace` and `mounts`: what is needed to work without `root`
 * `slots`: the slots A and B
 
-So a change in one of these modules builds everything again, but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
+So a change in one of these modules builds the bootloaders, the root filesystem and the image again (or our packages and what follows for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
 
 `mise //:check` runs ruff, ty, and the tests of the builder, which are fast and don't start QEMU.
 
@@ -147,6 +150,8 @@ The keyring of pacman is in `/data`. Each machine generates its own during its f
 
 `mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. The disk of `start` is not used.
 
+The camera is only tested without any real one: `rpicam-still` has to start and to find none, then libcamera has to take a picture with its virtual camera. `rpicam-still` can't use this one, because it doesn't give the raw images of a sensor.
+
 They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
 
 ```bash
@@ -158,7 +163,9 @@ When a test fails, its disk and the output of its console are kept in `/tmp/pyte
 
 ## Customization
 
-Once the packages are installed, [pyinfra](https://pyinfra.com/) customizes the result through a chroot. It calls the `customize_system` function of [`customization`](./builder/src/radium226/jean_loup/system_builder/customization/), which contains one package per topic:
+The packages come from Arch Linux ARM, and from the repository of [`packages`](../packages/). Only this one accepts packages which aren't signed, and the machine doesn't know it.
+
+Once they are installed, [pyinfra](https://pyinfra.com/) customizes the result through a chroot. It calls the `customize_system` function of [`customization`](./builder/src/radium226/jean_loup/system_builder/customization/), which contains one package per topic:
 
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog

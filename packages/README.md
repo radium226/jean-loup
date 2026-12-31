@@ -1,0 +1,79 @@
+# Packages
+
+The packages which Arch Linux ARM doesn't have, or not in the right version. They are installed in the image by [`system`](../system/).
+
+* [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi. `libcamera-rpi-tools`, which is built at the same time, is only used by the tests
+* [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
+
+```bash
+mise run build # Builds all of them, in build/repository
+mise run build:rpicam-apps # Only builds this one, and what it needs
+mise run clean # Removes build/
+```
+
+A package is only built again when its folder, the packages it needs or the code which builds packages have changed. A new version of a library of Arch Linux ARM is not seen as a change: see [below](#when-a-library-changes).
+
+The [cache](../system/README.md#cache) and the [requirements](../system/README.md#requirements) are the same as the ones of the system. There is one more package, which is optional: `distcc`.
+
+## How they are built
+
+The code is in the [builder](../system/README.md#builder) of the system. For each package:
+
+1. It copies a clean ARM system, which only contains `base-devel` and `distcc`
+2. It installs the dependencies of the `PKGBUILD` there
+3. It downloads the sources, or takes them from the cache, and checks their checksums
+4. It runs `makepkg` as a normal user, with the [ARM emulation](../system/README.md#arm-emulation)
+5. It adds the result to `build/repository`
+
+The compiler is the slowest program to emulate. So `distcc` gives the files to the cross-compiler of the host, and only the preprocessor and the linker are emulated. There is nothing to configure: the server is started for each build, only listens on the machine itself, and only runs the cross-compiler.
+
+| On a laptop with 8 cores | With `distcc` | Emulation only |
+| --- | --- | --- |
+| `libcamera-rpi` | 5 min 15 s | 18 min 57 s |
+| `rpicam-apps` | 2 min 1 s | 6 min 5 s |
+
+It's only the time of `makepkg`: the copy of the ARM system and the dependencies take about one more minute for each package.
+
+Without `distcc`, or if both compilers don't have the same major version, everything is compiled with the emulation. To force it:
+
+```bash
+uv run --project ../system/builder jean-loup-system-builder build package ./rpicam-apps --distcc no
+```
+
+## Which libcamera?
+
+Arch Linux ARM has its own libcamera, but `rpicam-apps` 1.15.0 can't be compiled with it: it needs libcamera 0.8, and Arch Linux ARM has the 0.7.2 (in December 2026).
+
+So `libcamera-rpi` is the fork of Raspberry Pi, for which `rpicam-apps` is written. For the Raspberry Pi Zero 2 W and the Camera Module 2, it also has other settings for the white balance, and can use fewer buffers, so less memory.
+
+It's only built for this hardware (`rpi/vc4`), and with a virtual camera for the tests. The Raspberry Pi 5 would need `rpi/pisp`.
+
+When Arch Linux ARM has libcamera 0.8 or later, it may be enough: try to replace `libcamera-rpi` with `libcamera-ipa` in the dependencies of `rpicam-apps`.
+
+## Add a package
+
+1. Create a folder with the name of the package, and its `PKGBUILD`. Its sources need a real `sha256sums`: `SKIP` is refused
+2. Copy a task of [`mise/tasks/build`](./mise/tasks/build/), and change the names. If the package needs another one of this folder, add it to `depends` and its `.ready` file to `sources`
+3. Add the task to the `depends` of [`mise/tasks/build/_default`](./mise/tasks/build/_default)
+4. To install it in the image, add it to the [`packages.txt`](../system/builder/src/radium226/jean_loup/system_builder/rootfs/packages.txt) of the system
+
+`mise //:check` checks the `PKGBUILD` files with shellcheck.
+
+In `depends`, use the names of the libraries (`libcamera.so`) when a package declares them: `makepkg` replaces them with their version (`libcamera.so=0.8-64`).
+
+## Upgrade a package
+
+1. Change `pkgver` and `sha256sums` in its `PKGBUILD`, and set `pkgrel` to 1. If only the way to build it has changed, increase `pkgrel` instead
+2. `rpicam-apps` and `libcamera-rpi` are released together: upgrade both
+3. Run `mise //system:build`, then `mise //system:test`
+
+### When a library changes
+
+When Arch Linux ARM upgrades a library to a version which isn't compatible, pacman refuses to install our package, and the build of the system fails. Build the packages again with the new library:
+
+```bash
+mise run --force build:chroot
+mise run build
+```
+
+It's the same on a machine which is already installed: pacman refuses the upgrade, so `upgrade-system` fails and the machine stays on its current slot. Our packages are only in the image, so for now it needs a new one.
