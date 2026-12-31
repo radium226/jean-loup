@@ -1,0 +1,33 @@
+# The application. Everything it needs on the machine is in this package: the system doesn't know anything about it.
+
+pkgname=jean-loup
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Take time-lapses of plants with a Raspberry Pi"
+arch=(any)
+url="https://sr.ht/~radium226/jean-loup"
+# They are installed in the first layer of the system, so a change here builds all the layers again
+depends=(
+    python
+    python-click
+)
+makedepends=(
+    python-hatchling
+    python-installer
+)
+
+# It's built from ../../app just before, so there is nothing to compare its checksum with
+source=("radium226_jean_loup-${pkgver}.tar.gz")
+sha256sums=(SKIP)
+
+build()
+{
+    cd "radium226_jean_loup-${pkgver}"
+    python -m hatchling build --target wheel
+}
+
+package()
+{
+    cd "radium226_jean_loup-${pkgver}"
+    python -m installer --destdir="${pkgdir}" dist/*.whl
+}

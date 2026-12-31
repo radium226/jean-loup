@@ -42,16 +42,7 @@ class Pacman:
     def install(self, rootfs_folder_path: Path, package_names: Sequence[str]) -> None:
         """Install the latest versions. What is already installed is also upgraded, so that everything is compatible."""
         with self._keyring_and_repository():
-            pacman: tuple[Argument, ...] = (
-                "pacman",
-                *("--config", CONFIG_FILE_PATH),
-                *("--root", rootfs_folder_path),
-                *("--dbpath", rootfs_folder_path / "var/lib/pacman"),
-                *("--gpgdir", KEYRING_MOUNT_PATH),
-                *("--hookdir", self._disable_hooks()),
-                "--disable-sandbox",
-                "--noconfirm",
-            )
+            pacman = self._command(rootfs_folder_path)
             self._download(pacman, package_names)
 
             # If something is still missing, it's downloaded in the first folder, which is not shared
@@ -66,6 +57,24 @@ class Pacman:
                     *("--sync", "--refresh", "--sysupgrade", "--needed"),
                     *package_names,
                 )
+
+    def install_our_package(self, rootfs_folder_path: Path, package_name: str) -> None:
+        """Install a package of the repository, without changing what is already installed."""
+        with self._keyring_and_repository(), api_filesystems(rootfs_folder_path):
+            package_file_name = self.repository.find(package_name).name
+            run(*self._command(rootfs_folder_path), "--upgrade", REPOSITORY_MOUNT_PATH / package_file_name)
+
+    def _command(self, rootfs_folder_path: Path) -> tuple[Argument, ...]:
+        return (
+            "pacman",
+            *("--config", CONFIG_FILE_PATH),
+            *("--root", rootfs_folder_path),
+            *("--dbpath", rootfs_folder_path / "var/lib/pacman"),
+            *("--gpgdir", KEYRING_MOUNT_PATH),
+            *("--hookdir", self._disable_hooks()),
+            "--disable-sandbox",
+            "--noconfirm",
+        )
 
     def _download(self, pacman: Sequence[Argument], package_names: Sequence[str]) -> None:
         packages_folder_path = self.download_cache.packages_folder_path

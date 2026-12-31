@@ -6,6 +6,7 @@ The packages which Arch Linux ARM doesn't have, or not in the right version. The
 * [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
 * [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU. It starts the watchdog
 * [`efibootguard`](./efibootguard/PKGBUILD): the bootloader which chooses the slot, and its tools (`bg_setenv` and `bg_printenv`)
+* [`jean-loup`](./jean-loup/PKGBUILD): the application, whose code is in [`app`](../app/). `mise //app:build` creates the archive that its `PKGBUILD` uses
 
 The bootloaders are installed like any other package. Then the build of the image copies their files where they are needed: see [`system`](../system/README.md#builder).
 
@@ -23,7 +24,7 @@ The [cache](../system/README.md#cache) and the [requirements](../system/README.m
 
 The code is in the [builder](../system/README.md#builder) of the system. For each package:
 
-1. It copies a clean ARM system, which only contains `base-devel` and `distcc`
+1. It starts from a clean ARM system, which only contains `base-devel` and `distcc`. Thanks to overlayfs, it's not copied, and what the package changes there is only for itself
 2. It installs the dependencies of the `PKGBUILD` there
 3. It downloads the sources, or takes them from the cache, and checks their checksums
 4. It runs `makepkg` as a normal user, with the [ARM emulation](../system/README.md#arm-emulation)
@@ -38,7 +39,7 @@ The compiler is the slowest program to emulate. So `distcc` gives the files to t
 | `u-boot` | 7 min 16 s | 12 min 4 s |
 | `efibootguard` | 2 min 41 s | 2 min 46 s |
 
-It's only the time of `makepkg`: the copy of the ARM system and the dependencies take about one more minute for each package.
+It's only the time of `makepkg`: the dependencies take a bit more time for each package.
 
 The bootloaders are much slower than with a cross-compiler on the host (about 40 seconds each): `distcc` can't help with their `configure` and their scripts, which start thousands of small programs. But they rarely change, and there is only one way to build everything.
 
@@ -71,7 +72,7 @@ When a patch can't be applied anymore after an upgrade, adapt it, or remove it i
 
 ## Add a package
 
-1. Create a folder with the name of the package, and its `PKGBUILD`. Its sources need a real `sha256sums`: `SKIP` is refused
+1. Create a folder with the name of the package, and its `PKGBUILD`. Its sources which are downloaded need a real `sha256sums`: `SKIP` is refused
 2. Copy a task of [`mise/tasks/build`](./mise/tasks/build/), and change the names. If the package needs another one of this folder, add it to `depends` and its `.ready` file to `sources`
 3. Add the task to the `depends` of [`mise/tasks/build/_default`](./mise/tasks/build/_default)
 4. To install it in the image, add it to the [`packages.txt`](../system/builder/src/radium226/jean_loup/system_builder/rootfs/packages.txt) of the system

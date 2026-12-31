@@ -34,6 +34,13 @@ def package_chroot(build_folder: BuildFolder, download_cache: DownloadCache) -> 
     type=PathType(path_type=Path, exists=True, file_okay=False, resolve_path=True),
 )
 @option(
+    "--source-file",
+    "source_file_paths",
+    type=PathType(path_type=Path, exists=True, dir_okay=False, resolve_path=True),
+    multiple=True,
+    help="A source of the PKGBUILD which is not in FOLDER. It can be given several times.",
+)
+@option(
     "--distcc",
     "use_distcc",
     type=BOOL,
@@ -43,12 +50,17 @@ def package_chroot(build_folder: BuildFolder, download_cache: DownloadCache) -> 
 )
 @with_download_cache(Step.PACKAGE, for_each="recipe_folder_path")
 def package(
-    build_folder: BuildFolder, download_cache: DownloadCache, recipe_folder_path: Path, *, use_distcc: bool
+    build_folder: BuildFolder,
+    download_cache: DownloadCache,
+    recipe_folder_path: Path,
+    source_file_paths: tuple[Path, ...],
+    *,
+    use_distcc: bool,
 ) -> None:
     """Build the package whose PKGBUILD is in FOLDER."""
     enter_namespace()
     pacman = _pacman_for_packages(build_folder, download_cache)
-    build_package(recipe_folder_path, build_folder, pacman, use_distcc=use_distcc)
+    build_package(recipe_folder_path, build_folder, pacman, source_file_paths=source_file_paths, use_distcc=use_distcc)
 
 
 def _pacman_for_packages(build_folder: BuildFolder, download_cache: DownloadCache) -> Pacman:

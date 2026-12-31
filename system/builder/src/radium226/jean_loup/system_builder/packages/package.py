@@ -1,11 +1,14 @@
 import os
 import shutil
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from radium226.jean_loup.system_builder.arch_linux import Pacman, api_filesystems, host_dns
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
 from radium226.jean_loup.system_builder.locks import exclusive_lock, shared_lock
+from radium226.jean_loup.system_builder.mounts import overlay_mounted
 from radium226.jean_loup.system_builder.packages.chroot import (
     HOME_FOLDER_PATH,
     USER_ID,
@@ -22,8 +25,18 @@ OUTPUT_FOLDER_PATH = HOME_FOLDER_PATH / "output"
 MAKEPKG_CONFIG_FILE_PATH = Path("/etc/makepkg.conf.d/jean-loup.conf")
 
 
-def build_package(recipe_folder_path: Path, build_folder: BuildFolder, pacman: Pacman, *, use_distcc: bool) -> None:
-    """Build the package of a PKGBUILD, and add it to the repository."""
+def build_package(
+    recipe_folder_path: Path,
+    build_folder: BuildFolder,
+    pacman: Pacman,
+    *,
+    source_file_paths: Sequence[Path] = (),
+    use_distcc: bool,
+) -> None:
+    """Build the package of a PKGBUILD, and add it to the repository.
+
+    `source_file_paths` are the sources which are neither next to the PKGBUILD, nor downloaded.
+    """
     if not (recipe_folder_path / "PKGBUILD").exists():
         raise BuildError(f"There is no PKGBUILD in {recipe_folder_path}!")
 
@@ -39,28 +52,47 @@ def build_package(recipe_folder_path: Path, build_folder: BuildFolder, pacman: P
         run("rm", "-rf", "--one-file-system", work_folder_path)
         work_folder_path.mkdir(parents=True)
 
-        # A clean copy, so that the package can't depend on what another one has installed
-        chroot_folder_path = work_folder_path / "chroot"
-        run("cp", "--archive", "--reflink=auto", build_folder.package_chroot_folder_path, chroot_folder_path)
-        recipe = _read_recipe(chroot_folder_path, recipe_folder_path)
-        pacman.install(chroot_folder_path, recipe.dependency_names)
-        _fetch_sources(chroot_folder_path, recipe, pacman.download_cache)
+        with _clean_chroot(build_folder.package_chroot_folder_path, work_folder_path) as chroot_folder_path:
+            _copy_recipe(chroot_folder_path, recipe_folder_path, source_file_paths)
+            recipe = _read_recipe(chroot_folder_path)
+            pacman.install(chroot_folder_path, recipe.dependency_names)
+            _fetch_sources(chroot_folder_path, recipe, pacman.download_cache)
 
-        if use_distcc and can_use_distcc(chroot_folder_path):
-            with distcc_server(work_folder_path) as distcc_address:
-                _run_makepkg(chroot_folder_path, distcc_address)
-        else:
-            _run_makepkg(chroot_folder_path)
+            if use_distcc and can_use_distcc(chroot_folder_path):
+                with distcc_server(work_folder_path) as distcc_address:
+                    _run_makepkg(chroot_folder_path, distcc_address)
+            else:
+                _run_makepkg(chroot_folder_path)
 
-        pacman.repository.add(list(_inside(chroot_folder_path, OUTPUT_FOLDER_PATH).iterdir()))
+            pacman.repository.add(list(_inside(chroot_folder_path, OUTPUT_FOLDER_PATH).iterdir()))
+
         build_folder.mark_as_ready(ready_file_path)
         run("rm", "-rf", "--one-file-system", work_folder_path)
 
 
-def _read_recipe(chroot_folder_path: Path, recipe_folder_path: Path) -> Recipe:
-    """Copy the PKGBUILD to the chroot, and ask makepkg what it contains."""
-    shutil.copytree(recipe_folder_path, _inside(chroot_folder_path, RECIPE_FOLDER_PATH))
+@contextmanager
+def _clean_chroot(package_chroot_folder_path: Path, work_folder_path: Path) -> Generator[Path]:
+    """Let the package change its own view of the chroot, so that it can't depend on what another one has installed."""
+    chroot_folder_path = work_folder_path / "chroot"
+    changes_folder_path = work_folder_path / "chroot-changes"
+    overlay_folder_path = work_folder_path / "chroot-overlay"
+    for folder_path in (chroot_folder_path, changes_folder_path, overlay_folder_path):
+        folder_path.mkdir()
+    with overlay_mounted([package_chroot_folder_path], changes_folder_path, overlay_folder_path, chroot_folder_path):
+        yield chroot_folder_path
+
+
+def _copy_recipe(chroot_folder_path: Path, recipe_folder_path: Path, source_file_paths: Sequence[Path]) -> None:
+    """Copy the PKGBUILD to the chroot, with the files it needs."""
+    folder_path = _inside(chroot_folder_path, RECIPE_FOLDER_PATH)
+    shutil.copytree(recipe_folder_path, folder_path)
+    for source_file_path in source_file_paths:
+        shutil.copy(source_file_path, folder_path)
     _give_to_builder(chroot_folder_path, RECIPE_FOLDER_PATH)
+
+
+def _read_recipe(chroot_folder_path: Path) -> Recipe:
+    """Ask makepkg what the PKGBUILD contains."""
     with api_filesystems(chroot_folder_path):
         return parse_recipe(capture_as_builder(chroot_folder_path, RECIPE_FOLDER_PATH, "makepkg", "--printsrcinfo"))
 
