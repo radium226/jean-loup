@@ -3,3 +3,4 @@ archlinuxarm-keyring
 base
 linux-aarch64
 python
+rpicam-apps
