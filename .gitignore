@@ -3,6 +3,9 @@
 /packages/build/
 /system/build/
 
+# The settings of a machine, which contain passwords (see system/README.md)
+/system/settings.json
+
 # Downloads (see system/README.md)
 /.cache/
 

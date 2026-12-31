@@ -19,6 +19,11 @@ class Partition:
 def create_partitions(image_file_path: Path) -> list[Partition]:
     """Write the partition table described by partitions.sfdisk, and return where the partitions are."""
     capture("sfdisk", "--quiet", image_file_path, stdin=PARTITIONS_FILE_PATH.read_text())
+    return read_partitions(image_file_path)
+
+
+def read_partitions(image_file_path: Path) -> list[Partition]:
+    """Return where the partitions of an image are."""
     return parse_partitions(capture("sfdisk", "--json", image_file_path))
 
 

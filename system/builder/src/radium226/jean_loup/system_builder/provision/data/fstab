@@ -1,3 +1,5 @@
 # The root is mounted by the initramfs, with the overlay of systemd.volatile
 PARTLABEL=data        /data            ext4  noatime,x-initrd.mount,x-systemd.growfs  0 2
 /data/system/journal  /var/log/journal none  bind                                     0 0
+# Only mounted when it's read. So if it's damaged, nothing fails during the boot, which would cancel an upgrade
+PARTLABEL=settings    /settings        vfat  ro,umask=0077,noauto,x-systemd.automount,x-systemd.device-timeout=10 0 0

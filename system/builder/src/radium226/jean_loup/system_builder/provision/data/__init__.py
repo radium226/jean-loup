@@ -1,4 +1,7 @@
-"""Keeps what is written in /data: everything else is only in memory, and lost after a reboot."""
+"""Keeps what is written in /data: everything else is only in memory, and lost after a reboot.
+
+The settings are also on their own partition, but the machine only reads them.
+"""
 
 from pathlib import Path
 
@@ -13,6 +16,7 @@ FOLDER_PATH = Path(__file__).parent
 @deploy("Data")
 def provision_data() -> None:
     _mount_data()
+    _mount_settings()
     _keep_logs()
     _keep_machine_id()
 
@@ -23,6 +27,10 @@ def _mount_data() -> None:
     # Expand it on the first boot
     create_folder("/etc/repart.d")
     copy_file(FOLDER_PATH / "repart.conf", "/etc/repart.d/data.conf")
+
+
+def _mount_settings() -> None:
+    create_folder("/settings")
 
 
 def _keep_logs() -> None:

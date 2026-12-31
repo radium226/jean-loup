@@ -12,6 +12,7 @@ from .build_package import build_package, build_package_chroot
 from .clean import clean
 from .prepare_rootfs import prepare_rootfs
 from .start import start
+from .write_settings import write_settings
 
 
 @group()
@@ -35,3 +36,4 @@ cli.add_command(build_package_chroot)
 cli.add_command(clean)
 cli.add_command(prepare_rootfs)
 cli.add_command(start)
+cli.add_command(write_settings)

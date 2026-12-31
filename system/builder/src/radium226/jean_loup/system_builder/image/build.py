@@ -5,13 +5,18 @@ from pathlib import Path
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.image.filesystems import create_ext4, create_fat
 from radium226.jean_loup.system_builder.image.partitions import copy_partition, create_partitions
+from radium226.jean_loup.system_builder.image.settings import (
+    SETTINGS_FILE_NAME,
+    SETTINGS_PARTITION_NAME,
+    check_settings,
+)
 from radium226.jean_loup.system_builder.image.slot_config import write_slot_config
 from radium226.jean_loup.system_builder.locks import exclusive_lock
 from radium226.jean_loup.system_builder.rootfs import mounted_rootfs
 from radium226.jean_loup.system_builder.shell import log
 from radium226.jean_loup.system_builder.slots import SLOTS, Slot
 
-IMAGE_SIZE = 4900 * 1024 * 1024
+IMAGE_SIZE = 4964 * 1024 * 1024
 
 # Where the packages of the bootloaders install them, in the root filesystem
 U_BOOT_PATH = "usr/lib/u-boot/u-boot.bin"
@@ -21,8 +26,13 @@ EFIBOOTGUARD_PATH = "usr/lib/efibootguard/efibootguardaa64.efi"
 DATA_FOLDER_NAMES = ("app", "system", "system/journal")
 
 
-def build_image(build_folder: BuildFolder) -> None:
-    """Assemble the disk image. It has to run in a namespace, because its files belong to several users."""
+def build_image(build_folder: BuildFolder, settings_file_path: Path) -> None:
+    """Assemble the disk image. It has to run in a namespace, because its files belong to several users.
+
+    Without any settings, their partition is empty.
+    """
+    if settings_file_path.exists():
+        check_settings(settings_file_path)
     with (
         mounted_rootfs(build_folder) as rootfs_folder_path,
         exclusive_lock(build_folder.lock_file_path(Step.IMAGE)),
@@ -47,6 +57,7 @@ def build_image(build_folder: BuildFolder) -> None:
         for slot in SLOTS:
             _fill_boot_partition(build_folder, slot, rootfs_folder_path)
             _fill_system_partition(build_folder, slot, rootfs_folder_path)
+        _fill_settings_partition(build_folder, settings_file_path)
         _fill_data_partition(build_folder)
 
         for partition in partitions:
@@ -92,6 +103,14 @@ def _fill_system_partition(build_folder: BuildFolder, slot: Slot, rootfs_folder_
         build_folder.partitions_folder_path / slot.system_partition_name,
         label=slot.system_partition_name,
         content_folder_path=rootfs_folder_path,
+    )
+
+
+def _fill_settings_partition(build_folder: BuildFolder, settings_file_path: Path) -> None:
+    create_fat(
+        build_folder.partitions_folder_path / SETTINGS_PARTITION_NAME,
+        label=SETTINGS_PARTITION_NAME.upper(),
+        files={SETTINGS_FILE_NAME: settings_file_path} if settings_file_path.exists() else {},
     )
 
 

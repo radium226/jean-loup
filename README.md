@@ -11,7 +11,7 @@ Jean-Loup takes time-lapses of plants with a Raspberry Pi Zero 2 W.
 The project is being rewritten from scratch:
 
 * The base system boots in QEMU, but not on the Raspberry Pi yet
-* The application is only a skeleton: it doesn't take pictures yet, and it's not installed in the system. The programs which take pictures are, but only the kernel of Raspberry Pi has the drivers of the camera
+* The application is only a skeleton: it's installed in the system, but doesn't take pictures yet. The programs which take pictures are also there, but only the kernel of Raspberry Pi has the drivers of the camera
 
 The previous versions are in the `legacy/<date>-<name>` branches.
 
@@ -19,7 +19,7 @@ The previous versions are in the `legacy/<date>-<name>` branches.
 
 * [`app`](./app/): the Python application
 * [`packages`](./packages/): the packages of the system which Arch Linux ARM doesn't have
-* [`system`](./system/): the Arch Linux ARM system which will contain the application
+* [`system`](./system/): the Arch Linux ARM system which contains the application
 
 Each project has its own `README.md`, `mise.toml`, and `build` and `clean` tasks. To add one:
 
@@ -51,6 +51,7 @@ The tasks can be called from any folder:
 | `mise //packages:build` | Only build the packages |
 | `mise //system:build` | Only build the system, and the packages it needs |
 | `mise //system:build --cache=no` | Same, but download everything again (it also works with `//:build`) |
+| `mise //system:write-settings` | Change the settings of the system which is already built |
 | `mise //system:start` | Boot the system in QEMU |
 
 `mise tasks --all` lists all of them. Inside a project, the short names also work: `mise run build` in `app` is the same as `mise //app:build`.

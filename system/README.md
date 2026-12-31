@@ -1,11 +1,12 @@
 # System
 
-Builds the disk image of the Arch Linux ARM (aarch64) system which will contain the application. For now, it only boots in QEMU.
+Builds the disk image of the Arch Linux ARM (aarch64) system which contains the application. For now, it only boots in QEMU.
 
 ```bash
 mise run build # Creates build/system.img, without sudo
 mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run test # Boots it, upgrades it and breaks it in QEMU
+mise run write-settings # Writes settings.json in build/system.img, without building it again
 mise run clean # Removes build/
 ```
 
@@ -29,18 +30,43 @@ build
 
 | Task | What it does | Time |
 | --- | --- | --- |
-| `prepare-rootfs:install-packages` | Installs the packages of Arch Linux ARM, [our own ones](../packages/), and the dependencies of the application | @@packages |
-| `prepare-rootfs:provision` | Configures the system with pyinfra, see [below](#provision) | @@provision |
-| `prepare-rootfs:install-app` | Installs the [`jean-loup`](../packages/jean-loup/PKGBUILD) package | @@app |
-| `build-image` | Puts the layers together in the disk image, with the bootloaders and the configuration of the slots | @@image |
+| `prepare-rootfs:install-packages` | Installs the packages of Arch Linux ARM, [our own ones](../packages/), and the dependencies of the application | 35 s |
+| `prepare-rootfs:provision` | Configures the system with pyinfra, see [below](#provision) | 1 min 05 |
+| `prepare-rootfs:install-app` | Installs the [`jean-loup`](../packages/jean-loup/PKGBUILD) package | less than 1 s |
+| `build-image` | Puts the layers together in the disk image, with the bootloaders and the configuration of the slots | 10 s |
+
+So after a change, on a computer with 8 cores:
+
+* Of the application: 40 seconds. Most of it is `makepkg`, which is emulated
+* Of what is provisioned: 1 min 20
+* Of the packages: 1 min 50, and up to 15 minutes when all of our own ones are also built
+* Of the [settings](#settings): less than a second
 
 Each layer is a folder of `build/rootfs`, which only contains what is different from the ones below, thanks to [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html). When a layer is built again, the ones above are too: they always start from nothing, so the result is the same as with a full build.
+
+The initramfs takes 45 seconds of the second layer, but doesn't have its own one: it contains files of several topics of [`provision`](#provision), so it would have to be generated again after most of the changes there.
 
 The application comes with everything it needs in its package: pyinfra knows nothing about it. Its dependencies are in its `PKGBUILD`, but they are installed by the first layer, so that the last one stays fast.
 
 The tasks only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`).
 
 A new version of a package is not seen as a change. To upgrade the packages: `mise run --force prepare-rootfs:install-packages`, then `mise run build`.
+
+## Settings
+
+What is specific to a machine, like its passwords, is in `settings.json`, which is not committed:
+
+```bash
+cp settings.example.json settings.json # Then change it
+mise run write-settings # Takes less than a second
+```
+
+They have their own small FAT partition, which the machine mounts in `/settings`, read-only. So when they change, neither the root filesystem nor the image is built again. The partition can also be changed from any computer, once the image is on an SD card.
+
+* `build` also writes them when `settings.json` exists. But a change of this file is not enough to build the image again: use `write-settings`
+* `write-settings` keeps the disk of `start`, which sees the new settings at its next boot. It refuses to change the image while a machine uses it
+* The builder only checks that it's valid JSON: the application knows what the settings mean
+* The partition is only mounted when it's read. So the machine boots even if it's damaged
 
 ## Cache
 
@@ -118,7 +144,7 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 * `packages`: builds [our own packages](../packages/)
 * `rootfs`: builds the [layers](#layers). The packages of the first one are in `packages.txt`
 * `provision`: what pyinfra does in the second one, see [below](#provision)
-* `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`
+* `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`. It also writes the [settings](#settings)
 * `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
 
 What is next to these packages is shared by the steps of the build:
@@ -188,7 +214,7 @@ Once they are installed, [pyinfra](https://pyinfra.com/) configures the result t
 * `packages`: what pacman never installs, see [below](#what-isnt-installed)
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog
-* `data`: what is kept in `/data`
+* `data`: what is kept in `/data`, and the mount of the [settings](#settings)
 * `network`: the wired network, with DHCP
 * `login`: `root` is logged in automatically on the consoles
 * `upgrade`: the scripts which upgrade the system

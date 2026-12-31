@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Write settings.json in the image, without building it again"
+
+exec uv run --locked --project "./builder" jean-loup-system-builder write-settings "${@}"

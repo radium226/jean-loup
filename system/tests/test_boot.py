@@ -14,6 +14,9 @@ def test_boot(start_machine: StartMachine) -> None:
     # pacman doesn't complain when an option is at the wrong place
     assert "usr/include/*" in machine.run("pacman-conf NoExtract").splitlines()
 
+    # The application is installed, with its dependencies
+    assert machine.run("jean-loup --version").endswith("0.1.0")
+
     # Network
     machine.run("until getent hosts archlinuxarm.org; do sleep 1; done")
 
