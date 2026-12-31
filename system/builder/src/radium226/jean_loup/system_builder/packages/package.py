@@ -115,7 +115,10 @@ def _run_makepkg(chroot_folder_path: Path, distcc_address: str | None = None) ->
         f"PKGDEST='{OUTPUT_FOLDER_PATH}'\n"
         "PACKAGER='Jean-Loup <jean-loup@localhost>'\n"
     )
-    env = {"DISTCC_HOSTS": f"{distcc_address}/{job_count}"} if distcc_address else {}
+    # The PKGBUILD has already been checked when it was read. It's slow with the emulation, and makepkg does it twice.
+    env = {"MAKEPKG_LINT_PKGBUILD": "0"}
+    if distcc_address:
+        env["DISTCC_HOSTS"] = f"{distcc_address}/{job_count}"
     with api_filesystems(chroot_folder_path), host_dns(chroot_folder_path):
         run_as_builder(chroot_folder_path, RECIPE_FOLDER_PATH, "makepkg", **env)
 
