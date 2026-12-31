@@ -3,7 +3,6 @@
 pyinfra calls customize_system, then runs the resulting operations in the root filesystem.
 """
 
-from pyinfra import host
 from pyinfra.api.deploy import deploy
 
 from .base import customize_base
@@ -22,6 +21,6 @@ def customize_system() -> None:
     customize_data()
     customize_network()
     customize_login()
-    customize_upgrade(host.data.bg_setenv_file_path)
+    customize_upgrade()
     # Always the last one, because the initramfs contains files of the other topics
     generate_initramfs()

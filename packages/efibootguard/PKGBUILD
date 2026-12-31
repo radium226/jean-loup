@@ -1,0 +1,46 @@
+# It chooses the slot, and goes back to the other one when an upgrade doesn't boot
+
+pkgname=efibootguard
+pkgver=0.22
+pkgrel=1
+pkgdesc="Bootloader which can go back to the previous system, and the tools to configure it"
+arch=(aarch64)
+url="https://github.com/siemens/efibootguard"
+license=(GPL-2.0-only)
+depends=(glibc)
+makedepends=(
+    autoconf-archive
+    gnu-efi
+    pciutils
+)
+# The bootloader doesn't run in Linux, so the compiler options of the other packages are not for it
+options=(!buildflags)
+
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=(6c68c541311dcc8c2be0042f7887acc2a24d2ac68a88d426380fdbda9f476ae8)
+
+prepare()
+{
+    cd "${pkgname}-${pkgver}"
+    autoreconf --force --install
+}
+
+build()
+{
+    cd "${pkgname}-${pkgver}"
+    ./configure \
+        --prefix=/usr \
+        --with-gnuefi-lib-dir=/usr/lib \
+        --disable-completion \
+        --disable-tests
+    make efibootguardaa64.efi bg_setenv
+}
+
+package()
+{
+    cd "${pkgname}-${pkgver}"
+    install -D -m 644 -t "${pkgdir}/usr/lib/${pkgname}" efibootguardaa64.efi
+    install -D -m 755 -t "${pkgdir}/usr/bin" bg_setenv
+    # The same program, which looks at its name
+    ln -s bg_setenv "${pkgdir}/usr/bin/bg_printenv"
+}

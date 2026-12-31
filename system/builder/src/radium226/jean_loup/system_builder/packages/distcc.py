@@ -11,8 +11,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from shutil import which
 
-from radium226.jean_loup.system_builder.bootloaders.cross_compilation import ARM_PLATFORM
 from radium226.jean_loup.system_builder.shell import BuildError, capture, log
+
+# The prefix of the cross-compiler
+ARM_PLATFORM = "aarch64-linux-gnu"
 
 HOST = "127.0.0.1"
 START_TIMEOUT = 10  # In seconds

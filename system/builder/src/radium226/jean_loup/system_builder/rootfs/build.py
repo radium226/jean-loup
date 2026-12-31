@@ -12,7 +12,7 @@ from radium226.jean_loup.system_builder.arch_linux import (
 )
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
-from radium226.jean_loup.system_builder.locks import exclusive_lock, shared_lock
+from radium226.jean_loup.system_builder.locks import exclusive_lock
 from radium226.jean_loup.system_builder.shell import log, run
 
 PACKAGE_NAMES = Path(__file__).with_name("packages.txt").read_text().split()
@@ -23,10 +23,7 @@ CUSTOMIZATION_FUNCTION = "radium226.jean_loup.system_builder.customization:custo
 
 def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repository: Repository) -> None:
     """Build the root filesystem. It has to run in a namespace, because its files belong to several users."""
-    with (
-        shared_lock(build_folder.lock_file_path(Step.EFIBOOTGUARD)),
-        exclusive_lock(build_folder.lock_file_path(Step.ROOTFS)),
-    ):
+    with exclusive_lock(build_folder.lock_file_path(Step.ROOTFS)):
         log("Building the root filesystem...")
         rootfs_folder_path = build_folder.rootfs_folder_path
         build_folder.rootfs_ready_file_path.unlink(missing_ok=True)
@@ -36,19 +33,18 @@ def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repos
         create_root_folders(rootfs_folder_path)
         pacman = Pacman(build_folder.pacman_folder_path, download_cache, repository)
         pacman.install(rootfs_folder_path, PACKAGE_NAMES)
-        _customize(rootfs_folder_path, build_folder.bg_setenv_file_path)
+        _customize(rootfs_folder_path)
         _move_kernel(rootfs_folder_path, build_folder)
         _mark_as_updated(rootfs_folder_path)
 
         build_folder.mark_as_ready(build_folder.rootfs_ready_file_path)
 
 
-def _customize(rootfs_folder_path: Path, bg_setenv_file_path: Path) -> None:
+def _customize(rootfs_folder_path: Path) -> None:
     log("Customizing the root filesystem...")
     with api_filesystems(rootfs_folder_path), host_dns(rootfs_folder_path):
         run(
             *(sys.executable, "-m", "pyinfra", "--yes"),
-            *("--data", f"bg_setenv_file_path={bg_setenv_file_path}"),
             f"@chroot/{rootfs_folder_path}",
             CUSTOMIZATION_FUNCTION,
         )

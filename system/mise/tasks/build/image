@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-#MISE description="Assemble the disk image"
-#MISE depends=["build:efibootguard --cache={{usage.cache}}", "build:rootfs --cache={{usage.cache}}"]
+#MISE description="Assemble the disk image, with its bootloaders"
+#MISE depends=["build:rootfs --cache={{usage.cache}}"]
 #MISE sources=[
 #MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/arch_linux/api_filesystems.py",
 #MISE   "builder/src/radium226/jean_loup/system_builder/image/*",
 #MISE   "build/rootfs.ready",
-#MISE   "build/bootloaders/efibootguard/output/**/*",
 #MISE ]
-#MISE outputs=["build/system.img"]
+#MISE outputs=["build/system.img", "build/u-boot.bin"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
 exec uv run --locked --project "./builder" jean-loup-system-builder build image

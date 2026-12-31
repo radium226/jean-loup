@@ -5,12 +5,15 @@ from pathlib import Path
 from click import BOOL, option, pass_obj
 from click import Path as PathType
 
-from radium226.jean_loup.system_builder.build_folder import BuildFolder
+from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
 
 
-def with_download_cache(step: str) -> Callable:
-    """Add the options of the cache to a command, which is then called with the BuildFolder and the DownloadCache."""
+def with_download_cache(step: Step, *, for_each: str | None = None) -> Callable:
+    """Add the options of the cache to a command, which is then called with the BuildFolder and the DownloadCache.
+
+    When a step can run several times at once, `for_each` is the name of the folder which is different each time.
+    """
 
     def decorate(function: Callable) -> Callable:
         @option(
@@ -39,7 +42,8 @@ def with_download_cache(step: str) -> Callable:
             if use_cache:
                 download_cache = DownloadCache(cache_folder_path)
             else:
-                download_cache = DownloadCache.create_empty(build_folder.empty_cache_folder_path(step))
+                name = f"{step}-{Path(str(options[for_each])).name}" if for_each else step
+                download_cache = DownloadCache.create_empty(build_folder.empty_cache_folder_path(name))
             function(build_folder, download_cache, *args, **options)
 
         return call

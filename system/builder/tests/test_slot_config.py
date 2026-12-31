@@ -1,4 +1,4 @@
-from radium226.jean_loup.system_builder.bootloaders.efibootguard.slot_config import kernel_arguments
+from radium226.jean_loup.system_builder.image.slot_config import kernel_arguments
 from radium226.jean_loup.system_builder.slots import SLOTS
 
 

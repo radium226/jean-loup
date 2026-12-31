@@ -16,15 +16,14 @@ There are two Python projects:
 
 The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed. They only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`):
 
-* `build:u-boot` and `build:efibootguard`: the bootloaders, which are cross-compiled on the host
 * `build:rootfs`: the packages and their customization. It also needs [our own packages](../packages/), which are built first
-* `build:image`: the disk image
+* `build:image`: the disk image, with its bootloaders and the configuration of the slots
 
 A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
 
 ## Cache
 
-The packages and the sources of the bootloaders are kept outside of `build/`, so `clean` doesn't remove them. By default, they are in `.cache` at the root of the repository.
+The packages and the sources of [our own ones](../packages/) are kept outside of `build/`, so `clean` doesn't remove them. By default, they are in `.cache` at the root of the repository.
 
 To use another folder, set its absolute path in `mise.local.toml`, which is not committed:
 
@@ -52,8 +51,7 @@ uv is installed by mise. It then installs the Python dependencies, like pyinfra 
 The other tools depend on the host. On Arch Linux, the following packages are needed:
 
 * For the image: `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
-* For the bootloaders: `aarch64-linux-gnu-gcc` `autoconf-archive` `base-devel` `bc` `pciutils` `python` `python-pyelftools` `python-setuptools` `swig`
-* For [our own packages](../packages/), optional: `distcc`, which makes their build about 3 times faster
+* For [our own packages](../packages/), optional: `aarch64-linux-gnu-gcc` and `distcc`, which make the build of the camera packages about 3 times faster
 
 ### Without root
 
@@ -75,7 +73,7 @@ A namespace can't do everything:
 
 ### ARM emulation
 
-`build:rootfs` runs ARM programs on the host: the kernel (`binfmt_misc`) gives them to `qemu-aarch64-static`. `qemu-user-static-binfmt` contains its configuration, which is loaded when the package is installed, then at each boot by `systemd-binfmt.service`. So there is normally nothing to configure.
+The build runs ARM programs on the host: the kernel (`binfmt_misc`) gives them to `qemu-aarch64-static`. `qemu-user-static-binfmt` contains its configuration, which is loaded when the package is installed, then at each boot by `systemd-binfmt.service`. So there is normally nothing to configure.
 
 To check it:
 
@@ -96,11 +94,10 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 [`builder`](./builder/) is a command line, `jean-loup-system-builder`. Each part of [its package](./builder/src/radium226/jean_loup/system_builder/) has its own code, with the files it needs next to it:
 
 * `cli`: the commands. They only read the arguments, and call the other packages
-* `bootloaders`: compiles U-Boot and EFI Boot Guard, and configures the slots
 * `packages`: builds [our own packages](../packages/)
 * `rootfs`: installs the packages of `packages.txt`
 * `customization`: customizes them, see [below](#customization)
-* `image`: puts everything in the partitions of `partitions.sfdisk`
+* `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`
 * `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
 
 What is next to these packages is shared by the steps of the build:
@@ -113,7 +110,7 @@ What is next to these packages is shared by the steps of the build:
 * `namespace` and `mounts`: what is needed to work without `root`
 * `slots`: the slots A and B
 
-So a change in one of these modules builds the bootloaders, the root filesystem and the image again (or our packages and what follows for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
+So a change in one of these modules builds the root filesystem and the image again (and also our packages for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/build/).
 
 `mise //:check` runs ruff, ty, and the tests of the builder, which are fast and don't start QEMU.
 

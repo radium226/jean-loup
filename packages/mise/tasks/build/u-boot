@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Build U-Boot, which starts the machine in QEMU"
+#MISE depends=["build:chroot --cache={{usage.cache}}"]
+#MISE sources=[
+#MISE   "../system/builder/src/radium226/jean_loup/system_builder/packages/*",
+#MISE   "u-boot/*",
+#MISE   "build/chroot.ready",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
+#MISE outputs=["build/u-boot.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
+
+exec uv run --locked --project "../system/builder" jean-loup-system-builder build package "./u-boot" --cache="${usage_cache?}"

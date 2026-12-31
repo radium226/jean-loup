@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 #MISE description="Build the disk image of the system in build/"
-#MISE depends=["build:u-boot --cache={{usage.cache}}", "build:image --cache={{usage.cache}}"]
+#MISE depends=["build:image --cache={{usage.cache}}"]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }

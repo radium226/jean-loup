@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Build all the packages, and add them to the repository in build/"
-#MISE depends=["build:libcamera-rpi --cache={{usage.cache}}", "build:rpicam-apps --cache={{usage.cache}}"]
+#MISE depends=[
+#MISE   "build:efibootguard --cache={{usage.cache}}",
+#MISE   "build:libcamera-rpi --cache={{usage.cache}}",
+#MISE   "build:rpicam-apps --cache={{usage.cache}}",
+#MISE   "build:u-boot --cache={{usage.cache}}",
+#MISE ]
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }

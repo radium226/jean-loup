@@ -4,6 +4,10 @@ The packages which Arch Linux ARM doesn't have, or not in the right version. The
 
 * [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi
 * [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
+* [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU. It starts the watchdog
+* [`efibootguard`](./efibootguard/PKGBUILD): the bootloader which chooses the slot, and its tools (`bg_setenv` and `bg_printenv`)
+
+The bootloaders are installed like any other package. Then the build of the image copies their files where they are needed: see [`system`](../system/README.md#builder).
 
 ```bash
 mise run build # Builds all of them, in build/repository
@@ -31,8 +35,14 @@ The compiler is the slowest program to emulate. So `distcc` gives the files to t
 | --- | --- | --- |
 | `libcamera-rpi` | 5 min 15 s | 18 min 57 s |
 | `rpicam-apps` | 2 min 1 s | 6 min 5 s |
+| `u-boot` | 7 min 16 s | 12 min 4 s |
+| `efibootguard` | 2 min 41 s | 2 min 46 s |
 
 It's only the time of `makepkg`: the copy of the ARM system and the dependencies take about one more minute for each package.
+
+The bootloaders are much slower than with a cross-compiler on the host (about 40 seconds each): `distcc` can't help with their `configure` and their scripts, which start thousands of small programs. But they rarely change, and there is only one way to build everything.
+
+The packages which don't need each other are built at the same time. Everything, from a clean worktree to the image, takes about 17 minutes.
 
 Without `distcc`, or if both compilers don't have the same major version, everything is compiled with the emulation. To force it:
 

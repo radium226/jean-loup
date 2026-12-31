@@ -1,0 +1,54 @@
+# The first program which runs in QEMU: it starts the watchdog, then EFI Boot Guard
+
+pkgname=u-boot
+pkgver=2026.10
+pkgrel=1
+pkgdesc="Bootloader for the ARM machines of QEMU, which starts the watchdog"
+arch=(aarch64)
+url="https://github.com/u-boot/u-boot"
+license=(GPL-2.0-or-later)
+makedepends=(
+    bc
+    python
+    python-pyelftools
+    python-setuptools
+    swig
+)
+# It doesn't run in Linux, so the compiler options of the other packages are not for it
+options=(!buildflags)
+
+source=(
+    "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
+    u-boot.config # What is different from the default configuration
+)
+sha256sums=(
+    f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739
+    9da201e29fb71b9b55fd80dcaec0748507addf535c40f8e091188d0767774d9e
+)
+
+prepare()
+{
+    cd "${pkgname}-${pkgver}"
+    make qemu_arm64_defconfig
+    ./scripts/kconfig/merge_config.sh -m .config "${srcdir}/u-boot.config"
+    make olddefconfig
+
+    # U-Boot silently drops the options whose dependencies are missing. Without these ones, there is no watchdog.
+    local required_option
+    for required_option in CONFIG_WDT_SBSA=y CONFIG_WATCHDOG_AUTOSTART=y; do
+        if ! grep --quiet --line-regexp "${required_option}" .config; then
+            error "U-Boot has dropped ${required_option}!"
+            return 1
+        fi
+    done
+}
+
+build()
+{
+    make -C "${pkgname}-${pkgver}" u-boot.bin
+}
+
+package()
+{
+    install -D -m 644 -t "${pkgdir}/usr/lib/${pkgname}" "${pkgname}-${pkgver}/u-boot.bin"
+}

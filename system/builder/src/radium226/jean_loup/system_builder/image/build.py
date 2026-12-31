@@ -5,11 +5,16 @@ from pathlib import Path
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.image.filesystems import create_ext4, create_fat
 from radium226.jean_loup.system_builder.image.partitions import copy_partition, create_partitions
+from radium226.jean_loup.system_builder.image.slot_config import write_slot_config
 from radium226.jean_loup.system_builder.locks import exclusive_lock, shared_lock
 from radium226.jean_loup.system_builder.shell import log
 from radium226.jean_loup.system_builder.slots import SLOTS, Slot
 
 IMAGE_SIZE = 4900 * 1024 * 1024
+
+# Where the packages of the bootloaders install them, in the root filesystem
+U_BOOT_PATH = "usr/lib/u-boot/u-boot.bin"
+EFIBOOTGUARD_PATH = "usr/lib/efibootguard/efibootguardaa64.efi"
 
 # What the system expects to find in /data
 DATA_FOLDER_NAMES = ("app", "system", "system/journal")
@@ -18,7 +23,6 @@ DATA_FOLDER_NAMES = ("app", "system", "system/journal")
 def build_image(build_folder: BuildFolder) -> None:
     """Assemble the disk image. It has to run in a namespace, because its files belong to several users."""
     with (
-        shared_lock(build_folder.lock_file_path(Step.EFIBOOTGUARD)),
         shared_lock(build_folder.lock_file_path(Step.ROOTFS)),
         exclusive_lock(build_folder.lock_file_path(Step.IMAGE)),
     ):
@@ -37,6 +41,7 @@ def build_image(build_folder: BuildFolder) -> None:
         for partition in partitions:
             _create_sparse_file(partitions_folder_path / partition.name, partition.size)
 
+        shutil.copy(build_folder.rootfs_folder_path / U_BOOT_PATH, build_folder.u_boot_file_path)
         _fill_efi_partition(build_folder)
         for slot in SLOTS:
             _fill_config_partition(build_folder, slot)
@@ -61,13 +66,14 @@ def _fill_efi_partition(build_folder: BuildFolder) -> None:
     create_fat(
         build_folder.partitions_folder_path / "efi",
         label="EFI",
-        files={"EFI/BOOT/BOOTAA64.EFI": build_folder.efibootguard_file_path},
+        files={"EFI/BOOT/BOOTAA64.EFI": build_folder.rootfs_folder_path / EFIBOOTGUARD_PATH},
     )
 
 
 def _fill_config_partition(build_folder: BuildFolder, slot: Slot) -> None:
     """Contains what EFI Boot Guard needs to boot the slot."""
-    slot_config_folder_path = build_folder.slot_config_folder_path(slot)
+    slot_config_folder_path = build_folder.partitions_folder_path / f"{slot.config_partition_name}-content"
+    write_slot_config(slot, build_folder.rootfs_folder_path, slot_config_folder_path)
     create_fat(
         build_folder.partitions_folder_path / slot.config_partition_name,
         label=slot.config_label,

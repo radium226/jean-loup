@@ -54,11 +54,6 @@ class DownloadCache:
             self._download(archive, archive_file_path)
         return archive_file_path
 
-    def extract_source(self, archive: SourceArchive, folder_path: Path) -> None:
-        archive_file_path = self.fetch_source(archive)
-        folder_path.mkdir(parents=True)
-        run("tar", "-xf", archive_file_path, "--strip-components=1", "-C", folder_path)
-
     def _download(self, archive: SourceArchive, archive_file_path: Path) -> None:
         log(f"Downloading {archive.name}...")
         self.folder_path.mkdir(parents=True, exist_ok=True)

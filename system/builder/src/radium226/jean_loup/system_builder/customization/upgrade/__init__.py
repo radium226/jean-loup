@@ -11,19 +11,9 @@ FOLDER_PATH = Path(__file__).parent
 
 
 @deploy("Upgrade")
-def customize_upgrade(bg_setenv_file_path: str) -> None:
-    _install_bg_setenv(Path(bg_setenv_file_path))
+def customize_upgrade() -> None:
     _install_upgrade()
     _install_confirmation()
-
-
-def _install_bg_setenv(bg_setenv_file_path: Path) -> None:
-    copy_file(bg_setenv_file_path, "/usr/local/bin/bg_setenv", mode="755")
-    files.link(
-        name="Create bg_printenv, which is the same program",
-        path="/usr/local/bin/bg_printenv",
-        target="bg_setenv",
-    )
 
 
 def _install_upgrade() -> None:

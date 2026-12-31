@@ -84,8 +84,9 @@ class Pacman:
         folder_path.mkdir(parents=True, exist_ok=True)
         for name in DISABLED_HOOK_NAMES:
             hook_file_path = folder_path / name
-            hook_file_path.unlink(missing_ok=True)
-            hook_file_path.symlink_to("/dev/null")
+            # The first build creates it, then several ones can use it at the same time
+            if not hook_file_path.is_symlink():
+                hook_file_path.symlink_to("/dev/null")
         return folder_path
 
     @contextmanager
