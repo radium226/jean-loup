@@ -3,7 +3,7 @@ from pathlib import Path
 from pyinfra.api.deploy import deploy
 from pyinfra.operations import files, server
 
-from radium226.jean_loup.system_builder.customization.operations import write_file
+from radium226.jean_loup.system_builder.provision.operations import write_file
 from radium226.jean_loup.system_builder.shell import capture
 
 HOSTNAME = "jean-loup"
@@ -17,7 +17,7 @@ PROMPT_FILE_PATH = Path(__file__).with_name("prompt.bash")
 
 
 @deploy("Base")
-def customize_base() -> None:
+def provision_base() -> None:
     write_file(f"{HOSTNAME}\n", "/etc/hostname")
     write_file(f"LANG={LOCALE}\n", "/etc/locale.conf")
     write_file(f"KEYMAP={KEYMAP}\n", "/etc/vconsole.conf")

@@ -16,7 +16,7 @@ There are two Python projects:
 
 The slowest part is the root filesystem, because its ARM programs are emulated. `build` is made of several tasks, and each of them only runs again when its files have changed. They only call the builder, which can also be used directly (`uv run --project builder jean-loup-system-builder --help`):
 
-* `build:rootfs`: the packages and their customization. It also needs [our own packages](../packages/), which are built first
+* `build:rootfs`: the packages, and what is provisioned. It also needs [our own packages](../packages/), which are built first
 * `build:image`: the disk image, with its bootloaders and the configuration of the slots
 
 A new version of a package is not seen as a change. To upgrade the packages: `mise run --force build:rootfs`, then `mise run build`.
@@ -96,7 +96,7 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 * `cli`: the commands. They only read the arguments, and call the other packages
 * `packages`: builds [our own packages](../packages/)
 * `rootfs`: installs the packages of `packages.txt`
-* `customization`: customizes them, see [below](#customization)
+* `provision`: configures them, see [below](#provision)
 * `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`
 * `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
 
@@ -139,7 +139,7 @@ EFI Boot Guard only tries the new slot once. `confirm-upgrade` runs at each boot
 
 To see what happened: `journalctl -t upgrade-system` and `journalctl -u confirm-upgrade`, with `-b -1` for the previous boot. `bg_printenv` shows the state of both slots.
 
-Only the packages are upgraded: the files of the [customization](#customization) need a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
+Only the packages are upgraded: what is [provisioned](#provision) needs a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
 
 The keyring of pacman is in `/data`. Each machine generates its own during its first upgrade, because it contains a private key.
 
@@ -158,11 +158,11 @@ PROCESS_COUNT=1 mise run test # One machine at a time, instead of 3
 
 When a test fails, its disk and the output of its console are kept in `/tmp/pytest-of-$USER`.
 
-## Customization
+## Provision
 
 The packages come from Arch Linux ARM, and from the repository of [`packages`](../packages/). Only this one accepts packages which aren't signed, and the machine doesn't know it.
 
-Once they are installed, [pyinfra](https://pyinfra.com/) customizes the result through a chroot. It calls the `customize_system` function of [`customization`](./builder/src/radium226/jean_loup/system_builder/customization/), which contains one package per topic:
+Once they are installed, [pyinfra](https://pyinfra.com/) configures the result through a chroot. It calls the `provision_system` function of [`provision`](./builder/src/radium226/jean_loup/system_builder/provision/), which contains one package per topic:
 
 * `packages`: what pacman never installs, see [below](#what-isnt-installed)
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt

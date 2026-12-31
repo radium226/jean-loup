@@ -66,7 +66,7 @@ def _pacman_for_packages(build_folder: BuildFolder, download_cache: DownloadCach
 )
 @with_download_cache(Step.ROOTFS)
 def rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repository_folder_path: Path) -> None:
-    """Install the packages and customize the system."""
+    """Install the packages and provision the system."""
     enter_namespace()
     build_rootfs(build_folder, download_cache, Repository(repository_folder_path))
 

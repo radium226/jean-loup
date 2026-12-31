@@ -3,7 +3,7 @@ from pathlib import Path
 from pyinfra.api.deploy import deploy
 from pyinfra.operations import server
 
-from radium226.jean_loup.system_builder.customization.operations import copy_file, create_folder
+from radium226.jean_loup.system_builder.provision.operations import copy_file, create_folder
 
 FOLDER_PATH = Path(__file__).parent
 

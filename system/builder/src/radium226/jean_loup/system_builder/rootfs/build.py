@@ -18,8 +18,8 @@ from radium226.jean_loup.system_builder.shell import log, run
 
 PACKAGE_NAMES = Path(__file__).with_name("packages.txt").read_text().split()
 
-# How pyinfra finds the customization
-CUSTOMIZATION_FUNCTION = "radium226.jean_loup.system_builder.customization:customize_system"
+# How pyinfra finds what to do
+PROVISION_FUNCTION = "radium226.jean_loup.system_builder.provision:provision_system"
 
 
 def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repository: Repository) -> None:
@@ -34,23 +34,23 @@ def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repos
         create_root_folders(rootfs_folder_path)
         pacman = Pacman(build_folder.pacman_folder_path, download_cache, repository, NO_EXTRACT_OPTION)
         pacman.install(rootfs_folder_path, PACKAGE_NAMES)
-        _customize(rootfs_folder_path)
+        _provision(rootfs_folder_path)
         _move_kernel(rootfs_folder_path, build_folder)
         _mark_as_updated(rootfs_folder_path)
 
         build_folder.mark_as_ready(build_folder.rootfs_ready_file_path)
 
 
-def _customize(rootfs_folder_path: Path) -> None:
-    log("Customizing the root filesystem...")
+def _provision(rootfs_folder_path: Path) -> None:
+    log("Provisioning the root filesystem...")
     with api_filesystems(rootfs_folder_path), host_dns(rootfs_folder_path):
         run(
             *(sys.executable, "-m", "pyinfra", "--yes"),
             f"@chroot/{rootfs_folder_path}",
-            CUSTOMIZATION_FUNCTION,
+            PROVISION_FUNCTION,
         )
 
-    # Not in the customization, because the one of the host was mounted there
+    # Not done by pyinfra, because the one of the host was mounted there
     resolv_conf_file_path = rootfs_folder_path / "etc/resolv.conf"
     resolv_conf_file_path.unlink()
     resolv_conf_file_path.symlink_to("../run/systemd/resolve/stub-resolv.conf")

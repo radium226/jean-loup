@@ -5,13 +5,13 @@ from pathlib import Path
 from pyinfra.api.deploy import deploy
 from pyinfra.operations import files
 
-from radium226.jean_loup.system_builder.customization.operations import copy_file, create_folder, write_file
+from radium226.jean_loup.system_builder.provision.operations import copy_file, create_folder, write_file
 
 FOLDER_PATH = Path(__file__).parent
 
 
 @deploy("Data")
-def customize_data() -> None:
+def provision_data() -> None:
     _mount_data()
     _keep_logs()
     _keep_machine_id()

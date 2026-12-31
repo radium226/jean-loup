@@ -1,4 +1,4 @@
-"""The root filesystem: the packages of Arch Linux ARM, and their customization."""
+"""The root filesystem: the packages of Arch Linux ARM, and how they are configured."""
 
 from .build import build_rootfs
 

@@ -4,13 +4,13 @@ from pathlib import Path
 
 from pyinfra.api.deploy import deploy
 
-from radium226.jean_loup.system_builder.customization.operations import copy_file, create_folder
+from radium226.jean_loup.system_builder.provision.operations import copy_file, create_folder
 
 FOLDER_PATH = Path(__file__).parent
 
 
 @deploy("Watchdog")
-def customize_watchdog() -> None:
+def provision_watchdog() -> None:
     create_folder("/etc/modprobe.d")
     copy_file(FOLDER_PATH / "modprobe.conf", "/etc/modprobe.d/watchdog.conf")
     create_folder("/etc/systemd/system.conf.d")

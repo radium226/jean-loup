@@ -5,7 +5,7 @@ from radium226.jean_loup.system_builder.rootfs.no_extract import NO_EXTRACT_OPTI
 
 
 @deploy("Packages")
-def customize_packages() -> None:
+def provision_packages() -> None:
     files.line(
         name="Never install what is useless on the machine, even during the upgrades",
         path="/etc/pacman.conf",

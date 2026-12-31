@@ -3,13 +3,13 @@ from pathlib import Path
 from pyinfra.api.deploy import deploy
 from pyinfra.operations import server
 
-from radium226.jean_loup.system_builder.customization.operations import copy_file
+from radium226.jean_loup.system_builder.provision.operations import copy_file
 
 FOLDER_PATH = Path(__file__).parent
 
 
 @deploy("Network")
-def customize_network() -> None:
+def provision_network() -> None:
     copy_file(FOLDER_PATH / "wired.network", "/etc/systemd/network/wired.network")
 
     server.shell(
