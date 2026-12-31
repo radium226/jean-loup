@@ -1,0 +1,28 @@
+Let rpicam-still use a camera without a raw mode or a crop area, like the
+virtual one of libcamera, which the tests use:
+
+    rpicam-still --no-raw --immediate --nopreview -o picture.jpg
+
+It only adds checks, so nothing changes for the cameras of Raspberry Pi.
+
+--- a/core/rpicam_app.cpp
++++ b/core/rpicam_app.cpp
+@@ -176,6 +176,8 @@
+ 	// to configure the sensor, which is otherwise best avoided).
+ 
+ 	std::unique_ptr<CameraConfiguration> config = camera_->generateConfiguration({ libcamera::StreamRole::Raw });
++	if (!config)
++		return; // Not every camera has raw modes, and --no-raw doesn't need them
+ 	const libcamera::StreamFormats &formats = config->at(0).formats();
+ 
+ 	bool log_env_set = getenv("LIBCAMERA_LOG_LEVELS");
+@@ -642,7 +644,8 @@
+ 
+ 	// Build a list of initial controls that we must set in the camera before starting it.
+ 	// We don't overwrite anything the application may have set before calling us.
+-	if (!controls_.get(controls::ScalerCrop) && !controls_.get(controls::rpi::ScalerCrops))
++	if (!controls_.get(controls::ScalerCrop) && !controls_.get(controls::rpi::ScalerCrops) &&
++		camera_->controls().count(&controls::ScalerCrop) > 0)
+ 	{
+ 		const Rectangle sensor_area = camera_->controls().at(&controls::ScalerCrop).max().get<Rectangle>();
+ 		const Rectangle default_crop = camera_->controls().at(&controls::ScalerCrop).def().get<Rectangle>();

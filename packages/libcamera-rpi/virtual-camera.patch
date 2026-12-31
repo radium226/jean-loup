@@ -1,0 +1,26 @@
+Let rpicam-still use the virtual camera, for the tests
+
+rpicam-apps puts all the planes of a picture (Y, U and V) in a single one. The
+cameras of Raspberry Pi accept it, but not the virtual one.
+
+--- a/src/libcamera/pipeline/virtual/test_pattern_generator.cpp
++++ b/src/libcamera/pipeline/virtual/test_pattern_generator.cpp
+@@ -59,10 +59,17 @@
+ 	MappedFrameBuffer mappedFrameBuffer(buffer,
+ 					    MappedFrameBuffer::MapFlag::Write);
+ 
+-	const auto &planes = mappedFrameBuffer.planes();
++	std::vector<std::span<uint8_t>> planes = mappedFrameBuffer.planes();
+ 	const Size &size = cfg.size;
+ 	const PixelFormatInfo &info = PixelFormatInfo::info(cfg.pixelFormat);
+ 
++	/* rpicam-apps describes all the planes as a single one */
++	if (planes.size() == 1) {
++		for (unsigned int i = 1; i < info.numPlanes(); i++)
++			planes.emplace_back(planes[i - 1].data() + info.planeSize(size, i - 1),
++					    info.planeSize(size, i));
++	}
++
+ 	rotateLeft1Column<kARGBSize>(size, template_.get());
+ 
+ 	int ret;

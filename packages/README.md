@@ -2,7 +2,7 @@
 
 The packages which Arch Linux ARM doesn't have, or not in the right version. They are installed in the image by [`system`](../system/).
 
-* [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi. `libcamera-rpi-tools`, which is built at the same time, is only used by the tests
+* [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi
 * [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
 
 ```bash
@@ -50,6 +50,15 @@ It's only built for this hardware (`rpi/vc4`), and with a virtual camera for the
 
 When Arch Linux ARM has libcamera 0.8 or later, it may be enough: try to replace `libcamera-rpi` with `libcamera-ipa` in the dependencies of `rpicam-apps`.
 
+## Why are there patches?
+
+The tests take a picture with `rpicam-still`, and QEMU has no camera, so they use the virtual one of libcamera. Two small `virtual-camera.patch` files make them work together. They don't change anything for the real camera:
+
+* In `rpicam-apps`: don't expect that every camera has raw modes and a crop area. They are only more checks
+* In `libcamera-rpi`: accept pictures whose planes are not separated, like the other cameras. It's only in the code of the virtual camera
+
+When a patch can't be applied anymore after an upgrade, adapt it, or remove it if the new version works without it. If it becomes too big, remove both patches and `test_picture_of_a_virtual_camera`: only this test needs them.
+
 ## Add a package
 
 1. Create a folder with the name of the package, and its `PKGBUILD`. Its sources need a real `sha256sums`: `SKIP` is refused
@@ -64,8 +73,9 @@ In `depends`, use the names of the libraries (`libcamera.so`) when a package dec
 ## Upgrade a package
 
 1. Change `pkgver` and `sha256sums` in its `PKGBUILD`, and set `pkgrel` to 1. If only the way to build it has changed, increase `pkgrel` instead
-2. `rpicam-apps` and `libcamera-rpi` are released together: upgrade both
-3. Run `mise //system:build`, then `mise //system:test`
+2. If a [patch](#why-are-there-patches) can't be applied anymore, adapt it, and its checksum too
+3. `rpicam-apps` and `libcamera-rpi` are released together: upgrade both
+4. Run `mise //system:build`, then `mise //system:test`
 
 ### When a library changes
 

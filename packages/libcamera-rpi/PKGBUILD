@@ -1,9 +1,9 @@
 # The fork of libcamera by Raspberry Pi. The one of Arch Linux ARM is too old for rpicam-apps: see ../README.md
 
-pkgbase=libcamera-rpi
-pkgname=(libcamera-rpi libcamera-rpi-tools)
+pkgname=libcamera-rpi
 pkgver=0.8.0+rpt20261104
-pkgrel=1
+pkgrel=2
+pkgdesc="Library to use cameras, with the changes of Raspberry Pi"
 arch=(aarch64)
 url="https://github.com/raspberrypi/libcamera"
 license=(
@@ -11,25 +11,52 @@ license=(
     GPL-2.0-or-later
     LGPL-2.1-or-later
 )
-makedepends=(
-    libevent
+depends=(
+    glibc
     gnutls
-    libjpeg-turbo
+    libgcc
+    libstdc++
     libudev.so
     libyaml
     libyuv
+)
+makedepends=(
+    libjpeg-turbo
     meson
     openssl
     python-jinja
     python-ply
     python-pyyaml
 )
+provides=(
+    "libcamera=${pkgver}"
+    "libcamera-ipa=${pkgver}"
+    libcamera-base.so
+    libcamera.so
+)
+conflicts=(
+    libcamera
+    libcamera-ipa
+)
+# The IPA modules are signed: once they are stripped, they have to be signed again
+options=(!strip)
 
 # "+" has another meaning in a URL
-source=("${url}/releases/download/v${pkgver/+/%2B}/libcamera-${pkgver/+/%2B}.tar.xz")
-sha256sums=(46424498eacf4659fdb1b53ff677817269b6c2f1581da604d93ca147d7b8b325)
+source=(
+    "${url}/releases/download/v${pkgver/+/%2B}/libcamera-${pkgver/+/%2B}.tar.xz"
+    virtual-camera.patch
+)
+sha256sums=(
+    46424498eacf4659fdb1b53ff677817269b6c2f1581da604d93ca147d7b8b325
+    6e11b10593ce6746ca986e07d8055fc73d2d110b264a38416a00e543a871433a
+)
 
 _source_folder_name="libcamera-${pkgver%+*}"
+
+prepare()
+{
+    patch --directory="${_source_folder_name}" --strip=1 --input="${srcdir}/virtual-camera.patch"
+}
 
 build()
 {
@@ -40,11 +67,8 @@ build()
         -D werror=false \
         -D pipelines=rpi/vc4,virtual \
         -D ipas=rpi/vc4 \
-        -D cam=enabled \
+        -D cam=disabled \
         -D apps-output-dng=disabled \
-        -D cam-jpeg=disabled \
-        -D cam-output-kms=disabled \
-        -D cam-output-sdl2=disabled \
         -D gstreamer=disabled \
         -D libdw=disabled \
         -D libunwind=disabled \
@@ -56,33 +80,9 @@ build()
     meson compile -C build
 }
 
-package_libcamera-rpi()
+package()
 {
-    pkgdesc="Library to use cameras, with the changes of Raspberry Pi"
-    depends=(
-        glibc
-        libgcc
-        gnutls
-        libstdc++
-        libudev.so
-        libyaml
-        libyuv
-    )
-    provides=(
-        "libcamera=${pkgver}"
-        "libcamera-ipa=${pkgver}"
-        libcamera-base.so
-        libcamera.so
-    )
-    conflicts=(
-        libcamera
-        libcamera-ipa
-    )
-    # The IPA modules are signed: once they are stripped, they have to be signed again
-    options=(!strip)
-
     meson install -C build --destdir "${pkgdir}"
-    rm "${pkgdir}/usr/bin/cam"
 
     find "${pkgdir}/usr/lib" -type f \( -name "*.so*" -o -name "*_proxy" \) -not -name "*.sign" \
         -exec strip --strip-unneeded {} +
@@ -92,23 +92,4 @@ package_libcamera-rpi()
     done
 
     install -D -m 644 -t "${pkgdir}/usr/share/licenses/${pkgname}" "${_source_folder_name}/LICENSES/"*
-}
-
-package_libcamera-rpi-tools()
-{
-    pkgdesc="Command line to test the cameras with libcamera"
-    depends=(
-        glibc
-        libcamera-base.so
-        "libcamera-rpi=${pkgver}"
-        libcamera.so
-        libevent
-        libgcc
-        libstdc++
-        libyaml
-    )
-    conflicts=(libcamera-tools)
-
-    install -D -m 755 -t "${pkgdir}/usr/bin" build/src/apps/cam/cam
-    install -D -m 644 -t "${pkgdir}/usr/share/licenses/${pkgname}" "${_source_folder_name}/LICENSES/GPL-2.0-or-later.txt"
 }

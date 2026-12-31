@@ -2,7 +2,7 @@
 
 pkgname=rpicam-apps
 pkgver=1.15.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Applications of Raspberry Pi to use its cameras, based on libcamera"
 arch=(aarch64)
 url="https://github.com/raspberrypi/rpicam-apps"
@@ -28,8 +28,19 @@ makedepends=(
     meson
 )
 
-source=("${url}/releases/download/v${pkgver}/${pkgname}_${pkgver}.orig.tar.xz")
-sha256sums=(a60d47518aa39fc946ea288fd51eade228b3a10e3ba9a095e14f2160e6b64b24)
+source=(
+    "${url}/releases/download/v${pkgver}/${pkgname}_${pkgver}.orig.tar.xz"
+    virtual-camera.patch
+)
+sha256sums=(
+    a60d47518aa39fc946ea288fd51eade228b3a10e3ba9a095e14f2160e6b64b24
+    7f00234cefb6593b0c718b1093ffab12337de08b474ed430d056a4975bb27787
+)
+
+prepare()
+{
+    patch --directory="${pkgname}-${pkgver}" --strip=1 --input="${srcdir}/virtual-camera.patch"
+}
 
 build()
 {

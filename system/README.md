@@ -150,7 +150,7 @@ The keyring of pacman is in `/data`. Each machine generates its own during its f
 
 `mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. The disk of `start` is not used.
 
-The camera is only tested without any real one: `rpicam-still` has to start and to find none, then libcamera has to take a picture with its virtual camera. `rpicam-still` can't use this one, because it doesn't give the raw images of a sensor.
+The camera is only tested without any real one: `rpicam-still` has to start and to find none, then to take a picture with the virtual camera of libcamera (thanks to [two small patches](../packages/README.md#why-are-there-patches)). The code of the real camera can only be tested on a Raspberry Pi.
 
 They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
 
