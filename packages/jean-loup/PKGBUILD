@@ -23,7 +23,7 @@ makedepends=(
     python-installer
 )
 
-# It's built from ../../app just before, so there is nothing to compare its checksum with
+# It's built from ../../app/server just before, so there is nothing to compare its checksum with
 source=("radium226_jean_loup-${pkgver}.tar.gz")
 sha256sums=(SKIP)
 

@@ -23,7 +23,7 @@ only-include = ["src/radium226/jean_loup/app"]
 only-include = ["src", "systemd"]
 
 [tool.hatch.build]
-# They are built from the website folder just before, so git ignores them
+# They are built from the ui folder just before, so git ignores them
 artifacts = ["src/radium226/jean_loup/app/website/static"]
 
 [dependency-groups]

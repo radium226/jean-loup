@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     // Where the Python package looks for it
-    outDir: '../src/radium226/jean_loup/app/website/static',
+    outDir: '../server/src/radium226/jean_loup/app/website/static',
     emptyOutDir: true,
   },
   server: {

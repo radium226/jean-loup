@@ -50,4 +50,4 @@ ignore = [
 known-first-party = ["conftest", "machine", "radium226"]
 
 [tool.ty.environment]
-extra-paths = ["../../app/src"] # For the program of simulated_devices, which runs in the machine
+extra-paths = ["../../app/server/src"] # For the program of simulated_devices, which runs in the machine

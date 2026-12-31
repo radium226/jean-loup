@@ -6,11 +6,16 @@ It's installed in the [system](../system/) as an Arch Linux package: see its [`P
 
 ```bash
 mise run start # Starts everything on this computer, with fake devices: http://localhost:8080
-mise run build # Creates the wheel and the sdist in dist/, with the website
+mise run build # Creates the wheel and the sdist in server/dist/, with the UI
 mise run clean # Removes what is built
 
-mise x -- uv run pytest
+mise x -- uv run --directory server pytest
 ```
+
+There are two projects:
+
+* [`server`](./server/): the Python package, with the services, the API of the website and the `jean-loup` command
+* [`ui`](./ui/): the interface of the website, in React and TypeScript. The Python package contains the files that it builds, so the machine doesn't need Node.js
 
 ## Organization
 
@@ -25,14 +30,14 @@ command ─┘                 ├─> hotspot
 
 | Package | Program | Role | Rights |
 | --- | --- | --- | --- |
-| [`camera`](./src/radium226/jean_loup/app/camera/) | `jean-loup-camera` | Takes a picture with `rpicam-still` | Its own user, which can only use the camera |
-| [`pisugar`](./src/radium226/jean_loup/app/pisugar/) | `jean-loup-pisugar` | The [PiSugar 3](https://github.com/PiSugar): battery, clock, alarm, button | Its own user, which can only use the I2C bus |
-| [`hotspot`](./src/radium226/jean_loup/app/hotspot/) | `jean-loup-hotspot` | Starts `hostapd` | Its own user, which can only change the network |
-| [`controller`](./src/radium226/jean_loup/app/controller/) | `jean-loup-controller` | The only one which decides: schedule, pictures, settings, power off | `root`, but it can only write in `/data/app` and set the clock |
-| [`website`](./src/radium226/jean_loup/app/website/) | `jean-loup-website` | The API, and the interface of [`website`](./website/) | Its own user, which can call the controller and read the pictures |
-| [`command`](./src/radium226/jean_loup/app/command/) | `jean-loup` | The same actions from a terminal | The ones of the user, who has to be in the `jean-loup` group |
+| [`camera`](./server/src/radium226/jean_loup/app/camera/) | `jean-loup-camera` | Takes a picture with `rpicam-still` | Its own user, which can only use the camera |
+| [`pisugar`](./server/src/radium226/jean_loup/app/pisugar/) | `jean-loup-pisugar` | The [PiSugar 3](https://github.com/PiSugar): battery, clock, alarm, button | Its own user, which can only use the I2C bus |
+| [`hotspot`](./server/src/radium226/jean_loup/app/hotspot/) | `jean-loup-hotspot` | Starts `hostapd` | Its own user, which can only change the network |
+| [`controller`](./server/src/radium226/jean_loup/app/controller/) | `jean-loup-controller` | The only one which decides: schedule, pictures, settings, power off | `root`, but it can only write in `/data/app` and set the clock |
+| [`website`](./server/src/radium226/jean_loup/app/website/) | `jean-loup-website` | The API, and the files of the [`ui`](./ui/) | Its own user, which can call the controller and read the pictures |
+| [`command`](./server/src/radium226/jean_loup/app/command/) | `jean-loup` | The same actions from a terminal | The ones of the user, who has to be in the `jean-loup` group |
 
-[`common`](./src/radium226/jean_loup/app/common/) is what they share, and [`systemd`](./systemd/) contains their units.
+[`common`](./server/src/radium226/jean_loup/app/common/) is what they share, and [`systemd`](./server/systemd/) contains their units.
 
 * Each service listens on `/run/jean-loup/<interface>`. systemd creates these sockets, so the camera and the hotspot are only started when they are needed
 * Its interface is in the `.varlink` file of its package. `varlinkctl` can call it: `varlinkctl call /run/jean-loup/io.github.radium226.JeanLoup.Camera io.github.radium226.JeanLoup.Camera.TakePicture '{}'`
@@ -50,7 +55,7 @@ When the machine starts, the controller compares the time with the alarm of the 
 * If the PiSugar doesn't respond, the machine never powers off by itself: nothing would start it again
 * The alarm has no date. When the interval is longer than a day, the machine also starts on the days without any picture, and powers off at once
 * The machine only powers off by itself 10 seconds after the end of the boot, so that an upgrade is confirmed before
-* The power is cut by the PiSugar at the very end, once the disks are read-only: see [`cut-power.shutdown`](./systemd/cut-power.shutdown)
+* The power is cut by the PiSugar at the very end, once the disks are read-only: see [`cut-power.shutdown`](./server/systemd/cut-power.shutdown)
 
 The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps).
 
@@ -75,8 +80,8 @@ The first settings come from the [settings partition](../system/README.md#settin
 
 ## Tests
 
-The tests start the real services, on their real sockets. The devices are replaced by the programs of [`tests/fakes`](./tests/fakes/), which have the same varlink interfaces and are also the ones of `mise run start`. They never call the systemd of this computer.
+The tests start the real services, on their real sockets. The devices are replaced by the programs of [`tests/fakes`](./server/tests/fakes/), which have the same varlink interfaces and are also the ones of `mise run start`. They never call the systemd of this computer.
 
 What needs a real system (users, Wi-Fi, I2C, power off) is tested in QEMU: see [`system`](../system/README.md#tests).
 
-To work on the interface of the website, run `mise run start`, then `npm run dev` in [`website`](./website/): it's refreshed at each change.
+To work on the UI, run `mise run start`, then `npm run dev` in [`ui`](./ui/): it's refreshed at each change.

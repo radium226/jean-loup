@@ -13,14 +13,14 @@ main()
     shellcheck --shell="bash" --exclude="SC2034,SC2154,SC2164" "./packages/"*"/PKGBUILD"
 
     declare project_folder_path
-    for project_folder_path in "./app" "./system/builder" "./system/tests"; do
+    for project_folder_path in "./app/server" "./system/builder" "./system/tests"; do
         uv run --locked --directory "${project_folder_path}" ruff check --no-cache
         uv run --locked --directory "${project_folder_path}" ruff format --no-cache --check
         uv run --locked --directory "${project_folder_path}" ty check
     done
 
     # The ones of the system itself are slow: see //system:test
-    uv run --locked --directory "./app" pytest -p "no:cacheprovider" --quiet
+    uv run --locked --directory "./app/server" pytest -p "no:cacheprovider" --quiet
     uv run --locked --directory "./system/builder" pytest -p "no:cacheprovider" --quiet
 }
 

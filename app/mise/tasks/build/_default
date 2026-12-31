@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Build the wheel and the sdist in dist/"
-#MISE depends=["build:website"]
-#MISE sources=["src/**/*", "!src/**/__pycache__/**", "systemd/**/*", "README.md", "pyproject.toml", "uv.lock"]
+#MISE description="Build the wheel and the sdist of the server in server/dist/, with the UI"
+#MISE dir="{{config_root}}/server"
+#MISE depends=["build:ui"]
+#MISE sources=["src/**/*", "!src/**/__pycache__/**", "systemd/**/*", "pyproject.toml", "uv.lock"]
 #MISE outputs=["dist/*.tar.gz", "dist/*.whl"]
 
 set -euEo pipefail

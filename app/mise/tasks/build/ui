@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Build the interface of the website, which the Python package contains"
-#MISE dir="{{config_root}}/website"
+#MISE description="Build the UI, which the Python package of the server contains"
+#MISE dir="{{config_root}}/ui"
 #MISE sources=["src/**/*", "index.html", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts"]
-#MISE outputs=["../src/radium226/jean_loup/app/website/static/index.html"]
+#MISE outputs=["../server/src/radium226/jean_loup/app/website/static/index.html"]
 
 set -euEo pipefail
 
