@@ -1,0 +1,19 @@
+# Drives the PiSugar 3: its clock, its alarm, its battery and its button
+interface io.github.radium226.JeanLoup.PiSugar
+
+type Button(gesture: (single_tap, double_tap, long_tap))
+
+# The alarm has no date: it rings every day at the same time (HH:MM:SS, in UTC)
+method GetStatus() -> (now: string, batteryPercentage: int, alarmTime: ?string)
+
+# Start the machine every day at this time (HH:MM:SS, in UTC)
+method SetAlarm(time: string) -> ()
+
+method DisableAlarm() -> ()
+
+method SetClock(now: string) -> ()
+
+# Reply each time the button is pressed (it needs "more")
+method WatchButton() -> (button: Button)
+
+error NotResponding(reason: string)
