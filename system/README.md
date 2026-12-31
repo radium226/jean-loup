@@ -164,6 +164,7 @@ The packages come from Arch Linux ARM, and from the repository of [`packages`](.
 
 Once they are installed, [pyinfra](https://pyinfra.com/) customizes the result through a chroot. It calls the `customize_system` function of [`customization`](./builder/src/radium226/jean_loup/system_builder/customization/), which contains one package per topic:
 
+* `packages`: what pacman never installs, see [below](#what-isnt-installed)
 * `base`: hostname, locale, timezone, root password, and the slot (A or B) in the prompt
 * `watchdog`: what makes systemd take over the watchdog
 * `data`: what is kept in `/data`
@@ -171,6 +172,28 @@ Once they are installed, [pyinfra](https://pyinfra.com/) customizes the result t
 * `login`: `root` is logged in automatically on the consoles
 * `upgrade`: the scripts which upgrade the system
 * `initramfs`: always the last one, because it contains files of the other topics
+
+### What isn't installed
+
+The packages contain many files which are useless on the machine. [`no_extract.py`](./builder/src/radium226/jean_loup/system_builder/rootfs/no_extract.py) lists the ones which are never installed:
+
+* The headers and the static libraries, because nothing is compiled on the machine
+* The documentation: `man`, `info` and `doc`
+* The translations: the system is in English
+
+The builder uses this list for the image, and the machine has the same one in its `/etc/pacman.conf`. So the upgrades don't bring these files back.
+
+Some other files look useless, but have to stay:
+
+* The `.pyc` files: the changes of the root are only in memory, so Python would compile them again after each boot
+* `/usr/share/i18n`: `locale-gen` needs it when glibc is upgraded
+
+### Why is the initramfs different?
+
+It only has to mount the disk, so the `light-udev` hook makes it faster:
+
+* udev only detects the disks there, instead of every device. The system then detects everything, as usual
+* `hwdb.bin` is removed: it contains the names of the USB and PCI devices, which are useless for the disks
 
 ### Why pyinfra?
 

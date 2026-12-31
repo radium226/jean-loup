@@ -11,6 +11,9 @@ def test_boot(start_machine: StartMachine) -> None:
     # Logged in automatically
     assert {line.split()[1] for line in machine.run("who").splitlines()} == {"tty1", "ttyAMA0"}
 
+    # pacman doesn't complain when an option is at the wrong place
+    assert "usr/include/*" in machine.run("pacman-conf NoExtract").splitlines()
+
     # Network
     machine.run("until getent hosts archlinuxarm.org; do sleep 1; done")
 

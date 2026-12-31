@@ -2,7 +2,7 @@
 
 pkgname=u-boot
 pkgver=2026.10
-pkgrel=1
+pkgrel=2
 pkgdesc="Bootloader for the ARM machines of QEMU, which starts the watchdog"
 arch=(aarch64)
 url="https://github.com/u-boot/u-boot"
@@ -23,7 +23,7 @@ source=(
 )
 sha256sums=(
     f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739
-    9da201e29fb71b9b55fd80dcaec0748507addf535c40f8e091188d0767774d9e
+    b861c10381f83cb70a17658b42545f4bd9ee22f8a3d6cf65d2ea0b138dfecde7
 )
 
 prepare()

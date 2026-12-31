@@ -38,6 +38,7 @@ def test_upgrade_both_slots(start_machine: StartMachine, outdated_image: Path) -
     wait_for_confirmation(machine, "a")
     assert machine.wait_for_end_of_boot() == "running"
     assert_versions(machine, [name for name in OUTDATED_PACKAGE_NAMES if name != "bash"])
+    assert_only_useful_files(machine)
     assert machine.run("e2label /dev/disk/by-partlabel/system-a") == "system-a"
     assert machine.run("ls -A /boot") == ""
     assert machine.run("cat /data/app/marker") == "kept"
@@ -50,6 +51,7 @@ def test_upgrade_both_slots(start_machine: StartMachine, outdated_image: Path) -
     machine.wait_for_login()
     wait_for_confirmation(machine, "b")
     assert_versions(machine, OUTDATED_PACKAGE_NAMES)
+    assert_only_useful_files(machine)
     assert machine.run("cat /data/app/marker") == "kept"
     assert "The slot B is ready" in machine.run("journalctl --no-pager -t upgrade-system -b -1")
 
@@ -187,3 +189,9 @@ def wait_for_confirmation(machine: Machine, slot: str) -> None:
 def assert_versions(machine: Machine, package_names: list[str]) -> None:
     for line in machine.run(f"pacman -Q {' '.join(package_names)}").splitlines():
         assert not line.endswith(" 0.1-1")
+
+
+def assert_only_useful_files(machine: Machine) -> None:
+    """The upgraded packages contain documentation and translations, but they are not installed."""
+    useless_folders = "/usr/include /usr/share/doc /usr/share/info /usr/share/man /usr/share/locale"
+    assert machine.run(f"find {useless_folders} -type f 2>/dev/null", check=False) == "/usr/share/locale/locale.alias"

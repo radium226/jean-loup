@@ -22,10 +22,11 @@ CONFIG_FILE_PATH = Path(__file__).with_name("pacman.conf")
 DISABLED_HOOK_NAMES = ("90-mkinitcpio-install.hook",)
 
 # The path of the socket of gpg-agent can't be longer than ~100 characters, so the keyring needs a short one.
-# And pacman.conf needs to know where the repository is.
+# And pacman.conf needs to know where the repository and the other options are.
 MOUNT_FOLDER_PATH = Path("/mnt")
 KEYRING_MOUNT_PATH = MOUNT_FOLDER_PATH / "keyring"
 REPOSITORY_MOUNT_PATH = MOUNT_FOLDER_PATH / "repository"
+OPTIONS_FILE_PATH = MOUNT_FOLDER_PATH / "options.conf"
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,8 @@ class Pacman:
     work_folder_path: Path
     download_cache: DownloadCache
     repository: Repository
+    # More lines for the [options] of pacman.conf
+    options: str = ""
 
     def install(self, rootfs_folder_path: Path, package_names: Sequence[str]) -> None:
         """Install the latest versions. What is already installed is also upgraded, so that everything is compatible."""
@@ -99,6 +102,7 @@ class Pacman:
         ):
             KEYRING_MOUNT_PATH.mkdir()
             REPOSITORY_MOUNT_PATH.mkdir()
+            OPTIONS_FILE_PATH.write_text(f"{self.options}\n")
             with (
                 bind_mounted(keyring_folder_path, KEYRING_MOUNT_PATH),
                 bind_mounted(self.repository.folder_path, REPOSITORY_MOUNT_PATH),

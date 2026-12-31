@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+# After the systemd hook, which adds the files that are changed here
+build()
+{
+    add_file "/etc/initcpio/light-udev.conf" "/etc/systemd/system/systemd-udev-trigger.service.d/light-udev.conf"
+    # The names of the USB and PCI devices: the disks don't need them
+    rm "${BUILDROOT:?}/usr/lib/udev/hwdb.bin"
+}
+
+help()
+{
+    echo "Only detects the disks in the initramfs."
+}

@@ -10,6 +10,7 @@ from .data import customize_data
 from .initramfs import generate_initramfs
 from .login import customize_login
 from .network import customize_network
+from .packages import customize_packages
 from .upgrade import customize_upgrade
 from .watchdog import customize_watchdog
 
@@ -17,6 +18,7 @@ from .watchdog import customize_watchdog
 @deploy("System")
 def customize_system() -> None:
     customize_base()
+    customize_packages()
     customize_watchdog()
     customize_data()
     customize_network()
