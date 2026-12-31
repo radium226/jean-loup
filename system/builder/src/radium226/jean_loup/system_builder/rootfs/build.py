@@ -1,22 +1,27 @@
 import os
 import shutil
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
+from radium226.jean_loup.system_builder.arch_linux import (
+    Pacman,
+    Repository,
+    api_filesystems,
+    create_root_folders,
+    host_dns,
+)
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
 from radium226.jean_loup.system_builder.locks import exclusive_lock, shared_lock
-from radium226.jean_loup.system_builder.mounts import bind_mounted
-from radium226.jean_loup.system_builder.rootfs.api_filesystems import api_filesystems
-from radium226.jean_loup.system_builder.rootfs.packages import install_packages
 from radium226.jean_loup.system_builder.shell import log, run
+
+PACKAGE_NAMES = Path(__file__).with_name("packages.txt").read_text().split()
 
 # How pyinfra finds the customization
 CUSTOMIZATION_FUNCTION = "radium226.jean_loup.system_builder.customization:customize_system"
 
 
-def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
+def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repository: Repository) -> None:
     """Build the root filesystem. It has to run in a namespace, because its files belong to several users."""
     with (
         shared_lock(build_folder.lock_file_path(Step.EFIBOOTGUARD)),
@@ -28,22 +33,19 @@ def build_rootfs(build_folder: BuildFolder, download_cache: DownloadCache) -> No
         run("rm", "-rf", "--one-file-system", rootfs_folder_path)
         rootfs_folder_path.mkdir()
 
-        install_packages(rootfs_folder_path, build_folder.pacman_folder_path, download_cache)
+        create_root_folders(rootfs_folder_path)
+        pacman = Pacman(build_folder.pacman_folder_path, download_cache, repository)
+        pacman.install(rootfs_folder_path, PACKAGE_NAMES)
         _customize(rootfs_folder_path, build_folder.bg_setenv_file_path)
         _move_kernel(rootfs_folder_path, build_folder)
         _mark_as_updated(rootfs_folder_path)
 
-        build_folder.rootfs_ready_file_path.write_text(f"{datetime.now(UTC).isoformat()}\n")
+        build_folder.mark_as_ready(build_folder.rootfs_ready_file_path)
 
 
 def _customize(rootfs_folder_path: Path, bg_setenv_file_path: Path) -> None:
     log("Customizing the root filesystem...")
-    resolv_conf_file_path = rootfs_folder_path / "etc/resolv.conf"
-    with (
-        api_filesystems(rootfs_folder_path),
-        # To resolve names from the root filesystem
-        bind_mounted(Path("/etc/resolv.conf"), resolv_conf_file_path),
-    ):
+    with api_filesystems(rootfs_folder_path), host_dns(rootfs_folder_path):
         run(
             *(sys.executable, "-m", "pyinfra", "--yes"),
             *("--data", f"bg_setenv_file_path={bg_setenv_file_path}"),
@@ -52,6 +54,7 @@ def _customize(rootfs_folder_path: Path, bg_setenv_file_path: Path) -> None:
         )
 
     # Not in the customization, because the one of the host was mounted there
+    resolv_conf_file_path = rootfs_folder_path / "etc/resolv.conf"
     resolv_conf_file_path.unlink()
     resolv_conf_file_path.symlink_to("../run/systemd/resolve/stub-resolv.conf")
 

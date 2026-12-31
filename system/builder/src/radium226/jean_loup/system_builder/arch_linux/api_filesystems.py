@@ -44,3 +44,10 @@ def _devices(dev_folder_path: Path) -> Generator[None]:
         shared_memory_folder_path.mkdir()
         mounts.enter_context(mounted("tmpfs", shared_memory_folder_path, "mode=1777,nosuid,nodev"))
         yield
+
+
+@contextmanager
+def host_dns(rootfs_folder_path: Path) -> Generator[None]:
+    """Let the programs of the root filesystem resolve names, with the configuration of the host."""
+    with bind_mounted(Path("/etc/resolv.conf"), rootfs_folder_path / "etc/resolv.conf"):
+        yield

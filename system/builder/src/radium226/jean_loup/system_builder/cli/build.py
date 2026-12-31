@@ -1,57 +1,23 @@
-from collections.abc import Callable
-from functools import wraps
 from pathlib import Path
 
-from click import BOOL, group, option, pass_obj
+from click import BOOL, argument, group, option, pass_obj
 from click import Path as PathType
 
+from radium226.jean_loup.system_builder.arch_linux import Pacman, Repository
 from radium226.jean_loup.system_builder.bootloaders import build_efibootguard, build_u_boot
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.download_cache import DownloadCache
 from radium226.jean_loup.system_builder.image import build_image
 from radium226.jean_loup.system_builder.namespace import enter_namespace
+from radium226.jean_loup.system_builder.packages import build_package, build_package_chroot
 from radium226.jean_loup.system_builder.rootfs import build_rootfs
+
+from .download_cache_options import with_download_cache
 
 
 @group()
 def build() -> None:
     """Build a part of the system. mise knows in which order, and what has changed."""
-
-
-def with_download_cache(step: Step) -> Callable:
-    """Add the options of the cache to a command, which is then called with the DownloadCache."""
-
-    def decorate(function: Callable[[BuildFolder, DownloadCache], None]) -> Callable:
-        @option(
-            "--cache",
-            "use_cache",
-            type=BOOL,
-            default=True,
-            show_default=True,
-            help="Use the cache of downloads, or download everything again.",
-        )
-        @option(
-            "--cache-folder",
-            "cache_folder_path",
-            type=PathType(path_type=Path, file_okay=False, resolve_path=True),
-            envvar="CACHE_FOLDER_PATH",
-            default="../.cache",
-            show_default=True,
-            show_envvar=True,
-            help="Where the downloads are kept.",
-        )
-        @pass_obj
-        @wraps(function)
-        def call(build_folder: BuildFolder, cache_folder_path: Path, *, use_cache: bool) -> None:
-            if use_cache:
-                download_cache = DownloadCache(cache_folder_path)
-            else:
-                download_cache = DownloadCache.create_empty(build_folder.empty_cache_folder_path(step))
-            function(build_folder, download_cache)
-
-        return call
-
-    return decorate
 
 
 @build.command("u-boot")
@@ -68,12 +34,56 @@ def efibootguard(build_folder: BuildFolder, download_cache: DownloadCache) -> No
     build_efibootguard(build_folder, download_cache)
 
 
+@build.command("package-chroot")
+@with_download_cache(Step.PACKAGE_CHROOT)
+def package_chroot(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
+    """Install the ARM system where the packages are built."""
+    enter_namespace()
+    build_package_chroot(build_folder, _pacman_for_packages(build_folder, download_cache))
+
+
+@build.command("package")
+@argument(
+    "recipe_folder_path",
+    metavar="FOLDER",
+    type=PathType(path_type=Path, exists=True, file_okay=False, resolve_path=True),
+)
+@option(
+    "--distcc",
+    "use_distcc",
+    type=BOOL,
+    default=True,
+    show_default=True,
+    help="Compile with the cross-compiler of the host when it's possible, or only with the emulation.",
+)
+@with_download_cache("package")
+def package(
+    build_folder: BuildFolder, download_cache: DownloadCache, recipe_folder_path: Path, *, use_distcc: bool
+) -> None:
+    """Build the package whose PKGBUILD is in FOLDER."""
+    enter_namespace()
+    pacman = _pacman_for_packages(build_folder, download_cache)
+    build_package(recipe_folder_path, build_folder, pacman, use_distcc=use_distcc)
+
+
+def _pacman_for_packages(build_folder: BuildFolder, download_cache: DownloadCache) -> Pacman:
+    return Pacman(build_folder.pacman_folder_path, download_cache, Repository(build_folder.repository_folder_path))
+
+
 @build.command("rootfs")
+@option(
+    "--repository-folder",
+    "repository_folder_path",
+    type=PathType(path_type=Path, file_okay=False, resolve_path=True),
+    default="../packages/build/repository",
+    show_default=True,
+    help="Where our own packages are.",
+)
 @with_download_cache(Step.ROOTFS)
-def rootfs(build_folder: BuildFolder, download_cache: DownloadCache) -> None:
+def rootfs(build_folder: BuildFolder, download_cache: DownloadCache, repository_folder_path: Path) -> None:
     """Install the packages and customize the system."""
     enter_namespace()
-    build_rootfs(build_folder, download_cache)
+    build_rootfs(build_folder, download_cache, Repository(repository_folder_path))
 
 
 @build.command("image")

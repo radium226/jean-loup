@@ -3,7 +3,7 @@
 import hashlib
 import shutil
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from radium226.jean_loup.system_builder.shell import BuildError, log, run
@@ -11,7 +11,7 @@ from radium226.jean_loup.system_builder.shell import BuildError, log, run
 
 @dataclass(frozen=True)
 class SourceArchive:
-    """The source code of a program, as a .tar.gz file."""
+    """The source code of a program, as a compressed .tar file."""
 
     name: str
     url: str
@@ -19,7 +19,8 @@ class SourceArchive:
 
     @property
     def file_name(self) -> str:
-        return f"{self.name}-{self.sha256[:12]}.tar.gz"
+        extension = "".join(PurePosixPath(self.url).suffixes[-2:])  # Like .tar.gz
+        return f"{self.name}-{self.sha256[:12]}{extension}"
 
     def is_valid(self, file_path: Path) -> bool:
         if not file_path.is_file():
@@ -46,13 +47,17 @@ class DownloadCache:
     def packages_lock_file_path(self) -> Path:
         return self.folder_path / ".lock"
 
-    def extract_source(self, archive: SourceArchive, folder_path: Path) -> None:
-        """Extract an archive, which is only downloaded if it's not in the cache."""
+    def fetch_source(self, archive: SourceArchive) -> Path:
+        """Return the file of an archive, which is only downloaded if it's not in the cache."""
         archive_file_path = self.folder_path / archive.file_name
         if not archive.is_valid(archive_file_path):
             self._download(archive, archive_file_path)
+        return archive_file_path
+
+    def extract_source(self, archive: SourceArchive, folder_path: Path) -> None:
+        archive_file_path = self.fetch_source(archive)
         folder_path.mkdir(parents=True)
-        run("tar", "-xzf", archive_file_path, "--strip-components=1", "-C", folder_path)
+        run("tar", "-xf", archive_file_path, "--strip-components=1", "-C", folder_path)
 
     def _download(self, archive: SourceArchive, archive_file_path: Path) -> None:
         log(f"Downloading {archive.name}...")

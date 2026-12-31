@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Remove what build created"
+
+exec uv run --locked --project "../system/builder" jean-loup-system-builder clean

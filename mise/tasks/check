@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-#MISE description="Check the scripts with shellcheck, the Python projects of the system with ruff and ty, and run the tests of its builder"
+#MISE description="Check the scripts and the PKGBUILD files with shellcheck, the Python projects of the system with ruff and ty, and run the tests of its builder"
 
 set -euEo pipefail
 
 main()
 {
     # Including the subfolders, and the files which are sourced by the tasks
-    find . \( -path "./system/build" -o -name ".venv" \) -prune -o \( -path "*/mise/tasks/*" -o -path "*/customization/*/bin/*" \) -type "f" -print0 |
+    find . \( -path "./system/build" -o -path "./packages/build" -o -name ".venv" \) -prune -o \( -path "*/mise/tasks/*" -o -path "*/customization/*/bin/*" \) -type "f" -print0 |
         xargs -0 shellcheck --external-sources --check-sourced
+
+    # makepkg defines some of their variables, reads the others, and changes pkgname for each package
+    shellcheck --shell="bash" --exclude="SC2034,SC2128,SC2154" "./packages/"*"/PKGBUILD"
 
     declare project_folder_path
     for project_folder_path in "./system/builder" "./system/tests"; do

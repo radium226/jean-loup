@@ -1,0 +1,56 @@
+# The programs of Raspberry Pi which take pictures, like rpicam-still
+
+pkgname=rpicam-apps
+pkgver=1.15.0
+pkgrel=1
+pkgdesc="Applications of Raspberry Pi to use its cameras, based on libcamera"
+arch=(aarch64)
+url="https://github.com/raspberrypi/rpicam-apps"
+license=(BSD-2-Clause)
+
+# The names which end with .so are replaced by makepkg with their version, like libcamera.so=0.7-64.
+# So pacman refuses to upgrade these libraries to a version which would break this package.
+depends=(
+    glibc
+    libboost_program_options.so
+    libcamera-base.so
+    libcamera-rpi # The one of Arch Linux ARM is too old
+    libcamera.so
+    libexif
+    libgcc
+    libjpeg.so
+    libpng
+    libstdc++
+    libtiff.so
+)
+makedepends=(
+    boost
+    meson
+)
+
+source=("${url}/releases/download/v${pkgver}/${pkgname}_${pkgver}.orig.tar.xz")
+sha256sums=(a60d47518aa39fc946ea288fd51eade228b3a10e3ba9a095e14f2160e6b64b24)
+
+build()
+{
+    # There is no screen, and the application only takes pictures.
+    # werror: a new compiler can have new warnings
+    arch-meson "${pkgname}-${pkgver}" build \
+        -D werror=false \
+        -D enable_drm=disabled \
+        -D enable_egl=disabled \
+        -D enable_hailo=disabled \
+        -D enable_imx500=false \
+        -D enable_libav=disabled \
+        -D enable_opencv=disabled \
+        -D enable_qt=disabled \
+        -D enable_tflite=disabled \
+        -D enable_wayland=disabled
+    meson compile -C build
+}
+
+package()
+{
+    meson install -C build --destdir "${pkgdir}"
+    install -D -m 644 "${pkgname}-${pkgver}/license.txt" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
@@ -12,6 +13,7 @@ class Step(StrEnum):
     EFIBOOTGUARD = "efibootguard"
     ROOTFS = "rootfs"
     IMAGE = "image"
+    PACKAGE_CHROOT = "package-chroot"
 
 
 @dataclass(frozen=True)
@@ -20,13 +22,27 @@ class BuildFolder:
 
     path: Path
 
-    def lock_file_path(self, step: Step) -> Path:
-        """Protects the outputs of a step."""
-        return self.path / "locks" / step
+    @staticmethod
+    def mark_as_ready(ready_file_path: Path) -> None:
+        """Tell mise that a step is complete. Its files are too numerous to be watched one by one."""
+        ready_file_path.write_text(f"{datetime.now(UTC).isoformat()}\n")
 
-    def empty_cache_folder_path(self, step: Step) -> Path:
+    def lock_file_path(self, step: str) -> Path:
+        """Protects the outputs of a step. The packages also have their own lock, with their name."""
+        return self.locks_folder_path / step
+
+    @property
+    def locks_folder_path(self) -> Path:
+        return self.path / "locks"
+
+    def empty_cache_folder_path(self, step: str) -> Path:
         """Replaces the cache of downloads when it must not be used."""
         return self.path / "no-cache" / step
+
+    @property
+    def pacman_folder_path(self) -> Path:
+        """What pacman needs to install the packages from the host."""
+        return self.path / "pacman"
 
     # U-Boot
 
@@ -57,12 +73,29 @@ class BuildFolder:
         """What EFI Boot Guard needs to boot the slot."""
         return self.efibootguard_folder_path / "output" / slot.config_partition_name
 
-    # Root filesystem
+    # Packages
 
     @property
-    def pacman_folder_path(self) -> Path:
-        """What pacman needs to install the packages from the host."""
-        return self.path / "pacman"
+    def package_chroot_folder_path(self) -> Path:
+        """The system where the packages are built. It's never changed: each package uses its own copy."""
+        return self.path / "chroot"
+
+    @property
+    def package_chroot_ready_file_path(self) -> Path:
+        return self.path / "chroot.ready"
+
+    def package_work_folder_path(self, package_name: str) -> Path:
+        return self.path / "work" / package_name
+
+    def package_ready_file_path(self, package_name: str) -> Path:
+        """Only exists when the package is in the repository, whatever its version is."""
+        return self.path / f"{package_name}.ready"
+
+    @property
+    def repository_folder_path(self) -> Path:
+        return self.path / "repository"
+
+    # Root filesystem
 
     @property
     def rootfs_folder_path(self) -> Path:

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 #MISE description="Install the packages and customize the system with pyinfra"
-#MISE depends=["build:efibootguard --cache={{usage.cache}}"]
+#MISE depends=["//packages:build --cache={{usage.cache}}", "build:efibootguard --cache={{usage.cache}}"]
 #MISE sources=[
 #MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/arch_linux/*",
 #MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/*",
 #MISE   "builder/src/radium226/jean_loup/system_builder/customization/**/*",
 #MISE   "!builder/src/radium226/jean_loup/system_builder/**/__pycache__/**",
 #MISE   "builder/uv.lock",
 #MISE   "build/bootloaders/efibootguard/output/bg_setenv",
+#MISE   "../packages/build/repository/*.pkg.tar.*",
 #MISE ]
 # With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
 #MISE outputs=["build/rootfs.ready{% if usage.cache == 'no' %}.never{% endif %}"]

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Build the programs which take pictures, like rpicam-still"
+#MISE depends=["build:chroot --cache={{usage.cache}}", "build:libcamera-rpi --cache={{usage.cache}}"]
+#MISE sources=[
+#MISE   "../system/builder/src/radium226/jean_loup/system_builder/packages/*",
+#MISE   "rpicam-apps/*",
+#MISE   "build/chroot.ready",
+#MISE   "build/libcamera-rpi.ready",
+#MISE ]
+# With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
+#MISE outputs=["build/rpicam-apps.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
+
+exec uv run --locked --project "../system/builder" jean-loup-system-builder build package "./rpicam-apps" --cache="${usage_cache?}"

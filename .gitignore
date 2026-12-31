@@ -1,5 +1,6 @@
 # Build outputs
 /app/dist/
+/packages/build/
 /system/build/
 
 # Downloads (see system/README.md)
