@@ -25,6 +25,7 @@ artifacts = ["src/radium226/jean_loup/app/website/static"]
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "ruff==0.17.8",
     "ty==1.5.0",
 ]
@@ -34,6 +35,7 @@ jean-loup = "radium226.jean_loup.app.command:cli"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--numprocesses 4"
 
 [tool.ruff]
 line-length = 120

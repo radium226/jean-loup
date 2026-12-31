@@ -1,0 +1,52 @@
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
+
+from radium226.jean_loup.app.common.varlink import connect, socket_path
+
+StartService = Callable[..., subprocess.Popen[bytes]]
+
+
+@pytest.fixture
+def sockets_folder(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # Not in tmp_path: the path of a socket has less than 108 characters
+    with TemporaryDirectory(prefix="jl-") as folder_path:
+        monkeypatch.setenv("JEAN_LOUP_SOCKETS_FOLDER", folder_path)
+        yield
+
+
+@pytest.fixture
+def start_service(sockets_folder: None) -> Iterator[StartService]:  # noqa: ARG001
+    """Start a service in another process, like systemd does."""
+    processes: list[subprocess.Popen[bytes]] = []
+
+    def start(service_name: str, module_name: str, *args: str | Path, **env: str | Path) -> subprocess.Popen[bytes]:
+        process = subprocess.Popen(
+            [sys.executable, "-m", module_name, *args],
+            env={**os.environ, **{name: str(value) for name, value in env.items()}},
+            cwd=Path(__file__).parent,
+        )
+        processes.append(process)
+        wait_until(lambda: socket_path(service_name).exists() or process.poll() is not None)
+        assert process.poll() is None, f"{module_name} has stopped"
+        with connect(service_name, timeout=10):
+            pass  # It answers
+        return process
+
+    yield start
+    for process in processes:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+def wait_until(condition: Callable[[], object], timeout: float = 10) -> None:
+    end = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < end, "This never happens"
+        time.sleep(0.05)

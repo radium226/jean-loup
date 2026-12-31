@@ -1,0 +1,9 @@
+# Takes pictures with the camera of the machine
+interface io.github.radium226.JeanLoup.Camera
+
+# Take a picture. Its file is replaced by the next one
+method TakePicture() -> (path: string)
+
+error NoCamera()
+
+error CameraFailed(reason: string)

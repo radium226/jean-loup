@@ -10,7 +10,7 @@ from typing import Any
 
 import varlink
 
-INTERFACE_PREFIX = "radium226.JeanLoup"
+INTERFACE_PREFIX = "io.github.radium226.JeanLoup"
 
 
 def interface_name(service_name: str) -> str:
@@ -64,14 +64,14 @@ class _Server(varlink.ThreadingServer):
 
 
 @contextmanager
-def connect(service_name: str, timeout: float) -> Generator[Any]:
-    """Give an object with the methods of a service. Each answer must come before the timeout, in seconds."""
+def connect(service_name: str, timeout: float | None) -> Generator[Any]:
+    """Give an object with the methods of a service. Each reply must come before the timeout, in seconds."""
     with connect_to_socket(socket_path(service_name), interface_name(service_name), timeout) as methods:
         yield methods
 
 
 @contextmanager
-def connect_to_socket(path: Path, interface: str, timeout: float) -> Generator[Any]:
+def connect_to_socket(path: Path, interface: str, timeout: float | None) -> Generator[Any]:
     """Same as connect, for a service which is not one of ours."""
     client = varlink.Client(f"unix:{path}")
     connection = client.open_connection()
