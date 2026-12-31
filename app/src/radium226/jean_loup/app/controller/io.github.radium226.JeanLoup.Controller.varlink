@@ -1,0 +1,51 @@
+# Decides everything. The website and the command only talk to it
+interface io.github.radium226.JeanLoup.Controller
+
+type Picture(
+  id: string,
+  takenAt: string,
+  intent: (time_lapse, ad_hoc),
+  path: string,
+  thumbnailPath: string
+)
+
+type Hotspot(enabled: bool, name: string, password: string)
+
+type TimeLapse(enabled: bool, intervalInMinutes: int, nextPictureAt: ?string)
+
+method TakePicture() -> (picture: Picture)
+
+# From the oldest to the latest
+method ListPictures() -> (pictures: []Picture)
+
+method GetTimeLapse() -> (timeLapse: TimeLapse)
+
+# Without any date for the first picture, it's taken after one interval
+method SetTimeLapse(enabled: bool, intervalInMinutes: int, firstPictureAt: ?string) -> (timeLapse: TimeLapse)
+
+method GetHotspot() -> (hotspot: Hotspot)
+
+# The hotspot starts again just after the reply, which can go through it
+method SetHotspot(hotspot: Hotspot) -> ()
+
+# Make a video with the pictures of the time-lapse. It's slow, except when there is no new picture
+method GenerateVideo() -> (path: string)
+
+# The battery is unknown when the PiSugar doesn't respond
+method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: int)
+
+method PowerOff() -> ()
+
+error CameraFailed(reason: string)
+
+error DiskFull()
+
+error NoPicture()
+
+error VideoFailed(reason: string)
+
+error InvalidTimeLapse(reason: string)
+
+error InvalidPassword()
+
+error PowerOffFailed(reason: string)

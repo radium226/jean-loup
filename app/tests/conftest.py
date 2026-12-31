@@ -18,6 +18,7 @@ def sockets_folder(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     # Not in tmp_path: the path of a socket has less than 108 characters
     with TemporaryDirectory(prefix="jl-") as folder_path:
         monkeypatch.setenv("JEAN_LOUP_SOCKETS_FOLDER", folder_path)
+        monkeypatch.setenv("JEAN_LOUP_SYSTEMD_FOLDER", folder_path)
         yield
 
 

@@ -1,0 +1,124 @@
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Any
+
+import varlink
+from click import ClickException, DateTime, IntRange, confirmation_option, echo, group, option, version_option
+
+from radium226.jean_loup.app.common.dates import format_date, parse_date
+from radium226.jean_loup.app.common.varlink import connect, error_reason
+
+TIMEOUT = 100  # In seconds: a picture can be slow
+VIDEO_TIMEOUT = 60 * 60
+
+
+@group()
+@version_option(package_name="radium226-jean-loup")
+def cli() -> None:
+    """Take time-lapses of plants with a Raspberry Pi."""
+
+
+@cli.command()
+def status() -> None:
+    """Show the battery, the free space and the next picture."""
+    with _controller() as controller:
+        machine = controller.GetStatus()
+        time_lapse = controller.GetTimeLapse()["timeLapse"]
+        hotspot = controller.GetHotspot()["hotspot"]
+    battery_percentage = machine.get("batteryPercentage")
+    echo(f"Battery:      {'unknown' if battery_percentage is None else f'{battery_percentage} %'}")
+    echo(f"Free space:   {machine['freeSpaceInBytes'] // 1024**2} MB")
+    _show_time_lapse(time_lapse)
+    echo(f"Hotspot:      {hotspot['name'] if hotspot['enabled'] else 'disabled'}")
+
+
+@cli.command()
+def take_picture() -> None:
+    """Take a picture now, and show the path of its file."""
+    with _controller() as controller:
+        echo(controller.TakePicture()["picture"]["path"])
+
+
+@cli.command()
+def list_pictures() -> None:
+    """Show the paths of the pictures, from the oldest to the latest."""
+    with _controller() as controller:
+        for picture in controller.ListPictures()["pictures"]:
+            echo(picture["path"])
+
+
+@cli.command()
+def generate_video() -> None:
+    """Make the video of the time-lapse, and show the path of its file."""
+    with _controller(VIDEO_TIMEOUT) as controller:
+        echo(controller.GenerateVideo()["path"])
+
+
+@cli.command()
+@option("--interval", type=IntRange(min=1), required=True, help="The number of minutes between two pictures.")
+@option(
+    "--first-picture-at",
+    type=DateTime(["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]),
+    help="In the time zone of the machine. By default, it's after one interval.",
+)
+def start_time_lapse(interval: int, first_picture_at: datetime | None) -> None:
+    """Take a picture regularly."""
+    with _controller() as controller:
+        reply = controller.SetTimeLapse(
+            True,  # noqa: FBT003
+            interval,
+            format_date(first_picture_at.astimezone()) if first_picture_at else None,
+        )
+    _show_time_lapse(reply["timeLapse"])
+
+
+@cli.command()
+def stop_time_lapse() -> None:
+    """Don't take the next pictures. The other ones are kept."""
+    with _controller() as controller:
+        time_lapse = controller.GetTimeLapse()["timeLapse"]
+        reply = controller.SetTimeLapse(False, time_lapse["intervalInMinutes"], None)  # noqa: FBT003
+    _show_time_lapse(reply["timeLapse"])
+
+
+@cli.command()
+@option("--name", help="The name of the network.")
+@option("--password", help="Between 8 and 63 characters. By default, it doesn't change.")
+@option("--enabled/--disabled", default=True, show_default=True)
+def set_hotspot(name: str | None, password: str | None, *, enabled: bool) -> None:
+    """Change the Wi-Fi network of the machine."""
+    with _controller() as controller:
+        hotspot = controller.GetHotspot()["hotspot"]
+        changes = {"name": name, "password": password, "enabled": enabled}
+        controller.SetHotspot(hotspot | {key: value for key, value in changes.items() if value is not None})
+
+
+@cli.command()
+@confirmation_option(prompt="Without any PiSugar, nothing starts the machine again. Power off?")
+def power_off() -> None:
+    """Power off the machine. The PiSugar starts it again for the next picture."""
+    with _controller() as controller:
+        controller.PowerOff()
+
+
+def _show_time_lapse(time_lapse: dict[str, Any]) -> None:
+    if not time_lapse["enabled"]:
+        echo("Time-lapse:   disabled")
+        return
+    next_picture_at = parse_date(time_lapse["nextPictureAt"]).astimezone()
+    echo(f"Time-lapse:   every {time_lapse['intervalInMinutes']} minutes")
+    echo(f"Next picture: {next_picture_at:%Y-%m-%d %H:%M}")
+
+
+@contextmanager
+def _controller(timeout: float = TIMEOUT) -> Generator[Any]:
+    try:
+        with connect("Controller", timeout) as controller:
+            yield controller
+    except varlink.VarlinkError as error:
+        raise ClickException(error_reason(error)) from error
+    except PermissionError as error:
+        raise ClickException("Only root and the users of the jean-loup group can do this") from error
+    except OSError as error:
+        raise ClickException(f"The controller doesn't respond: {error}") from error

@@ -21,11 +21,11 @@ class FakeCameraService:
             raise ServiceError(SERVICE_NAME, "CameraFailed", reason="The camera is broken")
         self.count += 1
         file_path = self.folder_path / "picture.jpg"
-        draw_plant(self.count).save(file_path)
+        draw_plant(self.count, datetime.now(UTC)).save(file_path)
         return {"path": str(file_path)}
 
 
-def draw_plant(age: int) -> Image.Image:
+def draw_plant(age: int, date: datetime) -> Image.Image:
     image = Image.new("RGB", (1280, 960), "#dcecf2")
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 780, 1280, 960), fill="#b58a5e")
@@ -37,7 +37,7 @@ def draw_plant(age: int) -> Image.Image:
         side = 1 if index % 2 else -1
         x = 640 + side * 150
         draw.ellipse((min(640, x), y - 60, max(640, x), y), fill="#5d9c47")
-    draw.text((20, 20), f"{datetime.now(UTC):%Y-%m-%d %H:%M:%S} UTC", fill="#444444", font_size=32)
+    draw.text((20, 20), f"{date:%Y-%m-%d %H:%M:%S} UTC", fill="#444444", font_size=32)
     return image
 
 
