@@ -1,0 +1,7 @@
+# A camera which only sees vertical bars, from white to black
+"Virtual":
+  supported_formats:
+  - width: 640
+    height: 480
+    frame_rates: [30]
+  test_pattern: "bars"

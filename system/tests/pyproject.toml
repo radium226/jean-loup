@@ -43,5 +43,11 @@ ignore = [
     "S", # The commands are the ones of the tests, and pytest needs assert
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"simulated_devices/**" = ["INP001"] # A program which is copied to the machine
+
 [tool.ruff.lint.isort]
 known-first-party = ["conftest", "machine", "radium226"]
+
+[tool.ty.environment]
+extra-paths = ["../../app/src"] # For the program of simulated_devices, which runs in the machine

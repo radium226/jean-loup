@@ -11,13 +11,13 @@ Jean-Loup takes time-lapses of plants with a Raspberry Pi Zero 2 W.
 The project is being rewritten from scratch:
 
 * The base system boots in QEMU, but not on the Raspberry Pi yet
-* The application is only a skeleton: it's installed in the system, but doesn't take pictures yet. The programs which take pictures are also there, but only the kernel of Raspberry Pi has the drivers of the camera
+* The application is complete, but it has only been used with simulated devices: a virtual camera, a simulated PiSugar and simulated Wi-Fi cards
 
 The previous versions are in the `legacy/<date>-<name>` branches.
 
 ## Projects
 
-* [`app`](./app/): the Python application
+* [`app`](./app/): the application, in Python, and its website, in TypeScript
 * [`packages`](./packages/): the packages of the system which Arch Linux ARM doesn't have
 * [`system`](./system/): the Arch Linux ARM system which contains the application
 
@@ -35,8 +35,10 @@ Each project has its own `README.md`, `mise.toml`, and `build` and `clean` tasks
 ```bash
 mise trust           # Only needed once
 mise //:build        # The first time, it also downloads the packages
-mise //system:start  # Boots the system in QEMU (Ctrl-A X to quit)
+mise //system:start  # Boots the system in QEMU (Ctrl-A X to quit). The website is at http://localhost:8080
 ```
+
+To only try the application, without building the system: `mise //app:start`.
 
 ## Tasks
 
@@ -45,9 +47,10 @@ The tasks can be called from any folder:
 | Task | Description |
 | --- | --- |
 | `mise //:build` | Build all the projects |
-| `mise //:check` | Check the scripts and the Python code of the system, and run the fast tests of its builder |
+| `mise //:check` | Check the scripts and the Python code, and run the fast tests |
 | `mise //:clean` | Remove what has been built |
 | `mise //app:build` | Only build the application |
+| `mise //app:start` | Start the application on this computer, with fake devices |
 | `mise //packages:build` | Only build the packages |
 | `mise //system:build` | Only build the system, and the packages it needs |
 | `mise //system:build --cache=no` | Same, but download everything again (it also works with `//:build`) |

@@ -9,6 +9,8 @@ from machine import Machine
 StartMachine = Callable[..., Machine]
 GetImage = Callable[[str, Callable[[Path], None]], Path]
 
+SIMULATED_DEVICES_FOLDER_PATH = Path(__file__).with_name("simulated_devices")
+
 # The upgrades of the day can't be predicted, so pacman has to think that these packages are old.
 # They are then really downloaded and installed again. The kernel also generates the initramfs.
 OUTDATED_PACKAGE_NAMES = ["linux-aarch64", "bash", "tzdata"]
@@ -81,6 +83,25 @@ def upgraded_image(shared_image: GetImage, outdated_image: Path) -> Path:
             machine.cut_power()
 
     return shared_image("upgraded", prepare)
+
+
+@pytest.fixture(scope="session")
+def simulated_image(shared_image: GetImage) -> Path:
+    """The slot B is the current one. It has a virtual camera and a simulated PiSugar."""
+
+    def prepare(path: Path) -> None:
+        machine = Machine(path)
+        try:
+            machine.wait_for_login()
+            machine.copy_to_slot("b", SIMULATED_DEVICES_FOLDER_PATH)
+            # The tests choose the time
+            machine.run_in_slot("b", "ln -s /dev/null etc/systemd/system/systemd-timesyncd.service")
+            machine.change_slot_state("b", revision=3)
+            machine.power_off()
+        finally:
+            machine.cut_power()
+
+    return shared_image("simulated", prepare)
 
 
 @pytest.fixture

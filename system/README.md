@@ -65,8 +65,8 @@ They have their own small FAT partition, which the machine mounts in `/settings`
 
 * `build` also writes them when `settings.json` exists. But a change of this file is not enough to build the image again: use `write-settings`
 * `write-settings` keeps the disk of `start`, which sees the new settings at its next boot. It refuses to change the image while a machine uses it
-* The builder only checks that it's valid JSON: the application knows what the settings mean
-* The partition is only mounted when it's read. So the machine boots even if it's damaged
+* The builder only checks that it's valid JSON: the [application](../app/README.md#files) knows what the settings mean
+* The machine boots even if the partition is damaged: `settings.service` ignores the errors, because a service which has failed would cancel an [upgrade](#upgrade)
 
 ## Cache
 
@@ -89,7 +89,7 @@ The signatures of the packages and the checksums of the sources are always check
 
 `root` is logged in automatically on the consoles: the screen and the serial port. Its password is `root`. There is a network, but no SSH: both have to change before there is any remote access.
 
-`start` keeps its changes in `build/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU.
+`start` keeps its changes in `build/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU. The website of the application is at `http://localhost:8080`, or another port with `--website-port`.
 
 ## Requirements
 
@@ -195,6 +195,8 @@ The keyring of pacman is in `/data`. Each machine generates its own during its f
 `mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. The disk of `start` is not used.
 
 The camera is only tested without any real one: `rpicam-still` has to start and to find none, then to take a picture with the virtual camera of libcamera (thanks to [two small patches](../packages/README.md#why-are-there-patches)). The code of the real camera can only be tested on a Raspberry Pi.
+
+The [application](../app/) is tested with its real services: its time-lapse over several days, its website and its hotspot. The devices are simulated, thanks to modules of the kernel (`i2c-stub` for the PiSugar, `mac80211_hwsim` for the Wi-Fi cards) and to the files of [`simulated_devices`](./tests/simulated_devices/), which are copied to the slot B. The tests start the machine by themselves when the alarm should do it, with the date they need.
 
 They need the network, because they really upgrade packages, and they are slow because the machines are emulated. The arguments are given to pytest:
 

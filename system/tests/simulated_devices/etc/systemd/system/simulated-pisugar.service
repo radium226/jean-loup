@@ -1,0 +1,11 @@
+[Unit]
+Description=Simulated PiSugar
+RequiresMountsFor=/data
+Before=jean-loup-controller.service jean-loup-pisugar.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/bin/modprobe --all i2c-dev i2c-stub
+ExecStart=/usr/bin/python /usr/lib/jean-loup-tests/simulated_pisugar.py start
+ExecStop=/usr/bin/python /usr/lib/jean-loup-tests/simulated_pisugar.py stop

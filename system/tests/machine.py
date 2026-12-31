@@ -1,6 +1,8 @@
 """A machine in QEMU, which is controlled with its serial console."""
 
 import re
+from base64 import b64encode
+from datetime import datetime
 from pathlib import Path
 
 import pexpect
@@ -21,8 +23,11 @@ class Machine:
         self.log_file = disk_path.with_suffix(".log").open("a")
         self.start()
 
-    def start(self) -> None:
+    def start(self, now: datetime | None = None) -> None:
+        """Its clock can have another time than the one of this computer."""
         program, *args = qemu_command(BUILD_FOLDER.u_boot_file_path, self.disk_path)
+        if now is not None:
+            args += ["-rtc", f"base={now:%Y-%m-%dT%H:%M:%S}"]
         self.console = pexpect.spawn(
             program,
             args,
@@ -37,7 +42,10 @@ class Machine:
     def power_off(self) -> None:
         # Even if something inhibits it
         self.console.sendline("systemctl start --job-mode=replace-irreversibly --no-block poweroff.target")
-        self.console.expect(pexpect.EOF, timeout=200)
+        self.wait_for_power_off()
+
+    def wait_for_power_off(self, timeout: float = 200) -> None:
+        self.console.expect(pexpect.EOF, timeout=timeout)
         self.console.close()
 
     def wait_for(self, pattern: str, timeout: float) -> str:
@@ -91,6 +99,13 @@ class Machine:
     def run_in_slot(self, slot: str, command: str) -> None:
         """The current folder is the root of the slot, which can't be the one which is running."""
         self.run(f"mount /dev/disk/by-partlabel/system-{slot} /mnt && ( cd /mnt && {command} ) && umount /mnt")
+
+    def copy_to_slot(self, slot: str, folder_path: Path) -> None:
+        """Copy the files of the folder, which has the same layout as the root of the slot."""
+        for file_path in sorted(path for path in folder_path.rglob("*") if path.is_file()):
+            name = file_path.relative_to(folder_path)
+            content = b64encode(file_path.read_bytes()).decode()
+            self.run_in_slot(slot, f"mkdir -p {name.parent} && base64 -d <<<{content} >{name}")
 
     @staticmethod
     def _with_boot_partition(slot: str, command: str) -> str:

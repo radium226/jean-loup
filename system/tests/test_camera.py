@@ -1,18 +1,10 @@
 from base64 import b64decode
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image
 
 from conftest import StartMachine
-
-VIRTUAL_CAMERA = """
-"Virtual":
-  supported_formats:
-  - width: 640
-    height: 480
-    frame_rates: [30]
-  test_pattern: "bars"
-"""
 
 
 def test_no_camera(start_machine: StartMachine) -> None:
@@ -23,13 +15,9 @@ def test_no_camera(start_machine: StartMachine) -> None:
     assert "No cameras available!" in machine.run("rpicam-still --list-cameras")
 
 
-def test_picture_of_a_virtual_camera(start_machine: StartMachine) -> None:
-    machine = start_machine()
+def test_picture_of_a_virtual_camera(simulated_image: Path, start_machine: StartMachine) -> None:
+    machine = start_machine(simulated_image)
     machine.wait_for_login()
-    machine.run(f"cat >/usr/share/libcamera/pipeline/virtual/virtual.yaml <<'EOF'{VIRTUAL_CAMERA}EOF")
-    # Where rpicam-still takes the memory of the pictures on a Raspberry Pi
-    machine.run("ln -s system /dev/dma_heap/vidbuf_cached")
-
     machine.run("rpicam-still --no-raw --immediate --nopreview -o picture.jpg")
 
     picture = Image.open(BytesIO(b64decode(machine.run("base64 picture.jpg"))))
