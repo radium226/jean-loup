@@ -1,0 +1,4 @@
+# The PiSugar is on the I2C bus
+SUBSYSTEM=="i2c-dev", GROUP="jean-loup-pisugar", MODE="0660"
+# Where rpicam-still takes the memory of the pictures
+SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"

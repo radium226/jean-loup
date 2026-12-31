@@ -1,0 +1,31 @@
+[Unit]
+Description=Controller of Jean-Loup
+RequiresMountsFor=/data/app
+After=settings.service
+# It asks the PiSugar what time it is
+Before=jean-loup-website.service
+
+[Service]
+ExecStart=/usr/bin/python -m radium226.jean_loup.app.controller
+Restart=on-failure
+RestartSec=5
+# root, because systemd only lets root power off the machine without polkit. But it can only write in its
+# own folder, and set the clock
+CapabilityBoundingSet=CAP_SYS_TIME
+ReadWritePaths=/data/app
+
+# Nothing else than what it needs
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

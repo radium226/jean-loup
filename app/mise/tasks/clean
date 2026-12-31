@@ -5,7 +5,7 @@ set -euEo pipefail
 
 main()
 {
-    rm -rf "./dist"
+    rm -rf "./dist" "./website/node_modules" "./src/radium226/jean_loup/app/website/static"
 }
 
 main "${@}"

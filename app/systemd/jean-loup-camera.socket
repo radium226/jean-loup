@@ -1,0 +1,8 @@
+[Unit]
+Description=Camera of Jean-Loup
+
+[Socket]
+ListenStream=/run/jean-loup/io.github.radium226.JeanLoup.Camera
+# Only for the controller, which is root
+SocketMode=0600
+FileDescriptorName=varlink

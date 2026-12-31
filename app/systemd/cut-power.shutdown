@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# systemd runs it at the very end, once the services are stopped and the disks are read-only
+
+if [[ "${1}" == "poweroff" ]]; then
+    exec python -m radium226.jean_loup.app.pisugar.cut_power
+fi

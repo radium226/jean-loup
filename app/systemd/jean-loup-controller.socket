@@ -1,0 +1,9 @@
+[Unit]
+Description=Controller of Jean-Loup
+
+[Socket]
+ListenStream=/run/jean-loup/io.github.radium226.JeanLoup.Controller
+# For the website, and the users of this group
+SocketGroup=jean-loup
+SocketMode=0660
+FileDescriptorName=varlink

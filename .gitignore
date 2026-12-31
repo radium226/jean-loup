@@ -1,5 +1,7 @@
 # Build outputs
 /app/dist/
+/app/src/radium226/jean_loup/app/website/static/
+/app/website/node_modules/
 /packages/build/
 /system/build/
 

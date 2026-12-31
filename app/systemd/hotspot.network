@@ -1,0 +1,19 @@
+# The interface is created by jean-loup-hotspot.service, and its address is also in access_point.py
+[Match]
+Name=ap0
+
+[Link]
+# The machine is not online when only the hotspot works
+RequiredForOnline=no
+
+[Network]
+Address=10.42.0.1/24
+DHCPServer=yes
+LinkLocalAddressing=no
+# http://jean-loup.local
+MulticastDNS=yes
+
+[DHCPServer]
+# The hotspot doesn't give access to the Internet
+EmitRouter=no
+EmitDNS=no

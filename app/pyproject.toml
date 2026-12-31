@@ -18,6 +18,10 @@ build-backend = "hatchling.build"
 sources = ["src"]
 only-include = ["src/radium226/jean_loup/app"]
 
+[tool.hatch.build.targets.sdist]
+# What the Arch Linux package needs
+only-include = ["src", "systemd"]
+
 [tool.hatch.build]
 # They are built from the website folder just before, so git ignores them
 artifacts = ["src/radium226/jean_loup/app/website/static"]

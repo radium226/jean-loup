@@ -1,0 +1,69 @@
+// The API of the machine. The names are the same as in its varlink interface
+
+export interface Status {
+  now: string
+  batteryPercentage?: number
+  freeSpaceInBytes: number
+}
+
+export interface Picture {
+  id: string
+  takenAt: string
+  intent: 'time_lapse' | 'ad_hoc'
+  url: string
+  thumbnailUrl: string
+}
+
+export interface TimeLapse {
+  enabled: boolean
+  intervalInMinutes: number
+  nextPictureAt?: string
+}
+
+export interface Hotspot {
+  enabled: boolean
+  name: string
+  password: string
+}
+
+const MESSAGES: Record<string, string> = {
+  CameraFailed: "L'appareil photo ne répond pas.",
+  DiskFull: 'La carte SD est pleine : aucune photo ne peut être prise.',
+  NoPicture: "Il n'y a pas encore de photo du time-lapse.",
+  VideoFailed: "La vidéo n'a pas pu être créée.",
+  InvalidTimeLapse: "L'intervalle doit être compris entre 1 minute et 1 an.",
+  InvalidPassword: 'Le mot de passe doit contenir entre 8 et 63 caractères, sans accent.',
+  PowerOffFailed: "Jean-Loup n'a pas pu s'éteindre.",
+  NotRunning: 'Jean-Loup est en train de démarrer. Réessayez dans un instant.',
+}
+
+async function call<T>(method: string, path: string, content?: object): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: method === 'GET' ? undefined : JSON.stringify(content ?? {}),
+    })
+  } catch {
+    throw new Error("Jean-Loup ne répond pas. Êtes-vous toujours connecté à son Wi-Fi ?")
+  }
+  const result = await response.json()
+  if (!response.ok) {
+    throw new Error(MESSAGES[result.error] ?? `Erreur inattendue : ${result.reason}`)
+  }
+  return result
+}
+
+export const client = {
+  getStatus: () => call<Status>('GET', 'status'),
+  listPictures: () => call<Picture[]>('GET', 'pictures'),
+  takePicture: () => call<Picture>('POST', 'pictures'),
+  generateVideo: () => call<{ url: string }>('POST', 'video'),
+  getTimeLapse: () => call<TimeLapse>('GET', 'time-lapse'),
+  setTimeLapse: (enabled: boolean, intervalInMinutes: number, firstPictureAt?: string) =>
+    call<TimeLapse>('PUT', 'time-lapse', { enabled, intervalInMinutes, firstPictureAt }),
+  getHotspot: () => call<Hotspot>('GET', 'hotspot'),
+  setHotspot: (hotspot: Hotspot) => call<Hotspot>('PUT', 'hotspot', hotspot),
+  powerOff: () => call<object>('POST', 'power-off'),
+}

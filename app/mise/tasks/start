@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Start the application on this computer, without any camera, PiSugar or hotspot (Ctrl-C to quit)"
+#MISE depends=["build:website"]
+
+cd "./tests" || exit
+exec uv run --locked python -m fakes
