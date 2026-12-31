@@ -14,10 +14,13 @@ from radium226.jean_loup.app.common.files import write_file
 from radium226.jean_loup.app.controller.pictures import Intent, Pictures
 
 PORT = 8080
+LOCALHOST = "127.0.0.1"
 PICTURE_COUNT = 9
 
 
 def main() -> None:
+    # Not the other computers of the network, unless it's asked
+    hosts = os.environ.get("JEAN_LOUP_WEBSITE_HOSTS", LOCALHOST).split()
     with TemporaryDirectory(prefix="jl-") as folder:
         folder_path = Path(folder)
         create_fake_pisugar(folder_path)
@@ -27,7 +30,7 @@ def main() -> None:
             "JEAN_LOUP_SOCKETS_FOLDER": folder,
             "JEAN_LOUP_SYSTEMD_FOLDER": folder,  # Never the one of this computer
             "JEAN_LOUP_DATA_FOLDER": folder,
-            "JEAN_LOUP_WEBSITE_HOST": "127.0.0.1",
+            "JEAN_LOUP_WEBSITE_HOSTS": " ".join(hosts),
             "JEAN_LOUP_WEBSITE_PORT": str(PORT),
         }
         commands = [
@@ -42,7 +45,7 @@ def main() -> None:
             for command in commands:
                 processes.append(subprocess.Popen([sys.executable, "-m", *command], env=env))
                 time.sleep(0.5)  # The controller needs the other ones
-            print(f"The website is ready: http://127.0.0.1:{PORT}")  # noqa: T201
+            print("The website is ready:", *(f"http://{host}:{PORT}" for host in hosts))  # noqa: T201
             processes[-1].wait()
         except KeyboardInterrupt:
             pass

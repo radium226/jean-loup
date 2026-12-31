@@ -53,7 +53,7 @@ def website(tmp_path: Path, start_service: StartService) -> Website:
         "Controller",  # The website has no socket of its own
         "radium226.jean_loup.app.website",
         JEAN_LOUP_DATA_FOLDER=tmp_path,
-        JEAN_LOUP_WEBSITE_HOST="127.0.0.1",
+        JEAN_LOUP_WEBSITE_HOSTS="127.0.0.1 127.0.0.2",
         JEAN_LOUP_WEBSITE_PORT=str(port),
     )
     website = Website(port)
@@ -139,6 +139,11 @@ def test_the_controller_is_not_running(tmp_path: Path, sockets_folder: None) -> 
     with TestClient(create_app(tmp_path)) as client:
         response = client.get("/api/status")
     assert (response.status_code, response.json()["error"]) == (HTTPStatus.SERVICE_UNAVAILABLE, "NotRunning")
+
+
+def test_the_website_has_several_addresses(website: Website) -> None:
+    for address in ("127.0.0.1", "127.0.0.2"):
+        socket.create_connection((address, website.port), timeout=5).close()
 
 
 def test_an_ipv6_address_also_accepts_ipv4() -> None:

@@ -1,5 +1,5 @@
 import socket
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -53,10 +53,9 @@ def create_app(data_folder_path: Path) -> Starlette:
     )
 
 
-def serve(host: str, port: int, data_folder_path: Path) -> None:
+def serve(hosts: Sequence[str], port: int, data_folder_path: Path) -> None:
     config = uvicorn.Config(create_app(data_folder_path), timeout_graceful_shutdown=STOP_TIMEOUT)
-    with open_port(host, port) as server_socket:
-        uvicorn.Server(config).run(sockets=[server_socket])
+    uvicorn.Server(config).run(sockets=[open_port(host, port) for host in hosts])
 
 
 def open_port(host: str, port: int) -> socket.socket:

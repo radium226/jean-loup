@@ -85,4 +85,11 @@ The tests start the real services, on their real sockets. The devices are replac
 
 What needs a real system (users, Wi-Fi, I2C, power off) is tested in QEMU: see [`system`](../system/README.md#tests).
 
+`mise run start` only accepts this computer. To open the website from another one, for example through a VPN, give all the addresses in a `mise.local.toml`, which git ignores:
+
+```toml
+[env]
+JEAN_LOUP_WEBSITE_HOSTS = "127.0.0.1 10.0.0.1"
+```
+
 To work on the UI, run `mise run start`, then `npm run dev` in [`ui`](./ui/): it's refreshed at each change. `npm run fix` formats it.
