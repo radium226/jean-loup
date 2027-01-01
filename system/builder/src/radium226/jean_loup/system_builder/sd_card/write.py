@@ -26,7 +26,8 @@ def write_image(image_file_path: Path, device: Device) -> None:
         log(f"Writing {device.path}...")
         # Without the cache of the kernel, so that what is compared really comes from the card
         run(*sudo, "dd", f"if={image_file_path}", f"of={device.path}", *("bs=4M", "oflag=direct", "status=progress"))
-        run(*sudo, "blockdev", "--flushbufs", device.path)
+        # Forget what the kernel has read before. Unlike blockdev --flushbufs, this doesn't need to be root
+        run(*sudo, "dd", f"if={device.path}", "iflag=nocache", "count=0", "status=none")
 
         log("Reading it again to compare...")
         run(*sudo, "cmp", f"--bytes={image_file_path.stat().st_size}", image_file_path, device.path)
