@@ -28,6 +28,9 @@ def test_upgrade_both_slots(start_machine: StartMachine, outdated_image: Path) -
         machine.wait_for("U-Boot 20", 30)
     machine.console.sendintr()
     machine.run("true")
+    # Only what is different is copied
+    partition_sector_count = int(machine.run("blockdev --getsz /dev/disk/by-partlabel/system-a"))
+    assert written_sector_count(machine, "system-a") < partition_sector_count
     # So that there is something to upgrade in the other direction
     outdate_packages(machine, "a", ["bash"])
     allow_reboot(machine)
@@ -67,15 +70,10 @@ def test_nothing_to_upgrade(start_machine: StartMachine, upgraded_image: Path) -
     machine.wait_for_login()
     wait_for_confirmation(machine, "a")
 
-    # How many sectors have been written on each partition of the other slot
-    command = (
-        "sync; for name in boot-b system-b; do"
-        " awk '{ print $7 }' /sys/class/block/$( basename $( realpath /dev/disk/by-partlabel/$name ) )/stat;"
-        " done"
-    )
-    written_before = machine.run(command)
+    partition_names = ["boot-b", "system-b"]
+    written_before = [written_sector_count(machine, name) for name in partition_names]
     assert "There is nothing to upgrade" in machine.run("upgrade-system", timeout=300)
-    assert machine.run(command) == written_before
+    assert [written_sector_count(machine, name) for name in partition_names] == written_before
 
 
 def test_reboot_when_the_inhibitor_never_ends(start_machine: StartMachine, outdated_image: Path) -> None:
@@ -184,6 +182,12 @@ def wait_for_confirmation(machine: Machine, slot: str) -> None:
     is_active = "[[ $( systemctl show -P ActiveState confirm-upgrade ) == active ]]"
     machine.run(f"while {is_active}; do sleep 1; done", timeout=400)
     assert machine.slot_state(slot)["ustate"] == CONFIRMED
+
+
+def written_sector_count(machine: Machine, partition_name: str) -> int:
+    """How many sectors have been written on the partition since the boot."""
+    device_name = f"$( basename $( realpath /dev/disk/by-partlabel/{partition_name} ) )"
+    return int(machine.run(f"sync; awk '{{ print $7 }}' /sys/class/block/{device_name}/stat"))
 
 
 def assert_versions(machine: Machine, package_names: list[str]) -> None:

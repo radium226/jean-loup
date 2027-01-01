@@ -124,7 +124,10 @@ copy_root()
 {
     log "Copying the root... "
     declare device_path="/dev/disk/by-partlabel/system-${other_slot}"
-    dd if="/dev/disk/by-partlabel/system-${slot}" of="${device_path}" bs="4M" iflag="direct" oflag="direct" conv="fsync" status="none"
+    # -ra: only the used blocks, with the content of the files. -c: not the ones which are already the same.
+    e2image -rac "/dev/disk/by-partlabel/system-${slot}" "${device_path}"
+    # Fails if something could not be written
+    sync "${device_path}"
     # The UUID can only be changed right after a check
     e2fsck -f -p "${device_path}"
     tune2fs -U "random" -L "system-${other_slot}" "${device_path}" >"/dev/null"

@@ -190,7 +190,7 @@ So a change in one of these modules builds all the layers and the image again (a
 `upgrade-system` upgrades the packages of a machine which is already installed. It's started by hand, as `root`, and needs the network:
 
 1. If there is nothing to upgrade, it stops there
-2. It copies the slot which is running to the other one, without what was changed in memory since the boot
+2. It copies the slot which is running to the other one, without what was changed in memory since the boot. Only the blocks which are used and different are written, to spare the SD card
 3. It runs `pacman -Syu` in this copy, then copies the kernel and the initramfs to its boot partition
 4. It reboots on this slot. If something inhibits the reboot (see `systemd-inhibit`), it waits for up to 5 minutes, then reboots anyway
 
