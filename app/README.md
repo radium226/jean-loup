@@ -63,7 +63,7 @@ When the machine starts, the controller compares the time with the alarm of the 
 * The machine only powers off by itself 10 seconds after the end of the boot, so that an upgrade is confirmed before
 * The power is cut by the PiSugar at the very end, once the disks are read-only: see [`cut-power.shutdown`](./server/systemd/cut-power.shutdown)
 
-The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps).
+The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps). What was done with the button before the controller started is ignored, as it may be what turned the machine on.
 
 ## Wi-Fi hotspot and Wi-Fi client
 

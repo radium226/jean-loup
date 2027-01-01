@@ -13,6 +13,9 @@ method DisableAlarm() -> ()
 
 method SetClock(now: string) -> ()
 
+# Ignore what has been done with the button until now
+method ForgetGesture() -> ()
+
 # Reply each time the button is pressed (it needs "more")
 method WatchButton() -> (button: Button)
 

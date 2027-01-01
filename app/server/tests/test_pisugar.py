@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import varlink
@@ -7,6 +8,7 @@ from conftest import FAKE_SERVICES, StartService
 from fakes.pisugar import create_fake_pisugar
 
 from radium226.jean_loup.app.common.varlink import connect, error_name
+from radium226.jean_loup.app.pisugar import smbus
 from radium226.jean_loup.app.pisugar.pisugar3 import EVERY_DAY, OUTPUT_ENABLED, Device, Register
 
 DATE = datetime(2026, 12, 31, 23, 59, 58, tzinfo=UTC)
@@ -26,6 +28,33 @@ def test_the_clock_and_the_alarm_are_kept(tmp_path: Path) -> None:
     assert pisugar.device.read(Register.ALARM_WEEKDAYS) == EVERY_DAY
     pisugar.disable_alarm()
     assert pisugar.read_alarm() is None
+
+
+@pytest.mark.parametrize(("impossible_count", "is_read"), [(1, True), (1000, False)])
+def test_an_impossible_clock_is_read_again(tmp_path: Path, impossible_count: int, is_read: bool) -> None:  # noqa: FBT001
+    pisugar = create_fake_pisugar(tmp_path)
+    pisugar.write_clock(DATE)
+    read = pisugar.device.read
+    values = iter([0x3B] * impossible_count)
+    with patch.object(pisugar.device, "read", lambda register: next(values, None) or read(register)):
+        if is_read:
+            assert pisugar.read_clock() == DATE
+        else:
+            with pytest.raises(ValueError, match="3b"):
+                pisugar.read_clock()
+
+
+@pytest.mark.parametrize(("error_count", "is_written"), [(2, True), (3, False)])
+def test_a_missed_call_is_done_again(error_count: int, is_written: bool) -> None:  # noqa: FBT001
+    errors = [OSError(5, "Input/output error")] * error_count
+    device = smbus.I2CDevice(bus=1, address=0x57)
+    with patch.object(smbus, "ioctl", side_effect=[*errors, 0]) as ioctl, patch.object(smbus, "RETRY_DELAY", 0):
+        if is_written:
+            device.write(Register.CLOCK_HOUR, 0x12)
+        else:
+            with pytest.raises(OSError, match="Input/output error"):
+                device.write(Register.CLOCK_HOUR, 0x12)
+    assert ioctl.call_count == 3
 
 
 def test_nothing_can_be_written_by_mistake(tmp_path: Path) -> None:

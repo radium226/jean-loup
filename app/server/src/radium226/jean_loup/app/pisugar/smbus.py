@@ -2,6 +2,7 @@
 
 import ctypes
 import os
+import time
 from fcntl import ioctl
 from pathlib import Path
 from types import TracebackType
@@ -14,6 +15,10 @@ I2C_SMBUS_WRITE = 0
 I2C_SMBUS_READ = 1
 I2C_SMBUS_BYTE_DATA = 2
 I2C_SMBUS_BLOCK_MAX = 32
+
+# The PiSugar sometimes misses a call, and replies to the next one
+ATTEMPT_COUNT = 3
+RETRY_DELAY = 0.05  # In seconds
 
 
 class _SMBusData(ctypes.Union):
@@ -60,4 +65,13 @@ class I2CDevice:
         self._call(I2C_SMBUS_WRITE, register, _SMBusData(byte=value))
 
     def _call(self, read_write: int, register: int, data: _SMBusData) -> None:
-        ioctl(self.descriptor, I2C_SMBUS, _SMBusCall(read_write, register, I2C_SMBUS_BYTE_DATA, ctypes.pointer(data)))
+        call = _SMBusCall(read_write, register, I2C_SMBUS_BYTE_DATA, ctypes.pointer(data))
+        for attempt in range(1, ATTEMPT_COUNT + 1):
+            try:
+                ioctl(self.descriptor, I2C_SMBUS, call)
+            except OSError:
+                if attempt == ATTEMPT_COUNT:
+                    raise
+                time.sleep(RETRY_DELAY)
+            else:
+                return

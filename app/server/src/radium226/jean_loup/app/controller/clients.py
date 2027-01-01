@@ -67,6 +67,10 @@ class PiSugar:
         with _call("PiSugar", self.TIMEOUT) as pisugar:
             pisugar.SetClock(format_date(now))
 
+    def forget_gesture(self) -> None:
+        with _call("PiSugar", self.TIMEOUT) as pisugar:
+            pisugar.ForgetGesture()
+
     def watch_button(self) -> Generator[str]:
         """Give each gesture, until the service stops or fails."""
         with _call("PiSugar", timeout=None) as pisugar:

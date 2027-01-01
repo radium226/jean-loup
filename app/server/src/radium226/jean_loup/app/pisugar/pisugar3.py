@@ -1,7 +1,7 @@
 """The registers of the PiSugar 3, as described by pisugar-core/src/pisugar3.rs in the sources of its server."""
 
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, time
 from enum import IntEnum, StrEnum
 from typing import Protocol
@@ -36,6 +36,8 @@ EVERY_DAY = 0b0111_1111  # The 7 days. The legacy application only had 6 of them
 WRITE_ALLOWED = 0x29
 WRITE_PROTECTED = 0x00
 
+CLOCK_ATTEMPT_COUNT = 3  # The clock was impossible once, just after the start
+
 
 class Gesture(StrEnum):
     SINGLE_TAP = "single_tap"
@@ -63,6 +65,12 @@ class PiSugar3:
         return self.device.read(Register.BATTERY_PERCENTAGE)
 
     def read_clock(self) -> datetime:
+        for _ in range(CLOCK_ATTEMPT_COUNT - 1):
+            with suppress(ValueError):
+                return self._read_clock_once()
+        return self._read_clock_once()
+
+    def _read_clock_once(self) -> datetime:
         while True:
             second = self._read_decimal(Register.CLOCK_SECOND)
             now = datetime(

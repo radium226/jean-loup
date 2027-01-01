@@ -1,5 +1,6 @@
 import json
 import subprocess
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
 from fakes.wifi_client import CHANNEL
 from fakes.wifi_hotspot import DEVICES
+from test_pisugar import press_button
 
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.varlink import connect, error_name
@@ -20,6 +22,7 @@ from radium226.jean_loup.app.controller.controller import Controller, Services
 from radium226.jean_loup.app.controller.pictures import Intent
 from radium226.jean_loup.app.controller.settings import NetworkSettings
 from radium226.jean_loup.app.controller.system_clock import SystemClock
+from radium226.jean_loup.app.pisugar.pisugar3 import Register
 
 DAY = timedelta(days=1)
 SETTINGS = {
@@ -164,6 +167,39 @@ def test_the_machine_stays_on_when_the_pisugar_does_not_respond(machine: Machine
     assert len(controller.pictures.list_all()) == 1
     assert not is_powered_off(controller)
     assert controller.get_status().battery_percentage is None
+
+
+def test_the_clock_is_saved_as_soon_as_the_pisugar_responds(machine: Machine) -> None:
+    registers_file_path = machine.state_folder_path / "registers.json"
+    registers = registers_file_path.read_text()
+    registers_file_path.unlink()
+    controller = machine.boot()
+
+    registers_file_path.write_text(registers)
+    machine.pisugar.write_clock(datetime.now(UTC) - DAY)
+    controller.do_what_is_due()
+    assert datetime.now(UTC) - machine.pisugar.read_clock() < timedelta(minutes=1)
+
+    # Then only from time to time
+    machine.pisugar.write_clock(datetime.now(UTC) - DAY)
+    controller.do_what_is_due()
+    assert datetime.now(UTC) - machine.pisugar.read_clock() > timedelta(hours=1)
+
+
+def test_the_gesture_which_turns_the_machine_on_is_ignored(
+    tmp_path: Path, machine: Machine, start_service: StartService
+) -> None:
+    press_button(machine.pisugar.device, 3)
+    start_service("Controller", "jean-loup-controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
+    wait_until(lambda: machine.pisugar.device.read(Register.TAP) == 0)
+    with connect("Controller", timeout=30) as controller:
+        # More than the period of the button
+        time.sleep(1)
+        assert not controller.GetTimeLapse()["timeLapse"]["enabled"]
+
+        # The next one counts
+        press_button(machine.pisugar.device, 3)
+        wait_until(lambda: controller.GetTimeLapse()["timeLapse"]["enabled"])
 
 
 def test_the_button(machine: Machine) -> None:

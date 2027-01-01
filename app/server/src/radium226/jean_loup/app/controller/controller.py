@@ -201,7 +201,8 @@ class Controller:
                 self.services.pisugar.set_clock(now())
             except ServiceFailedError as error:
                 logger.warning("The PiSugar doesn't have the right time: %s", error)
-            self.clock_saved_at = now()
+            else:
+                self.clock_saved_at = now()
 
     def _set_alarm(self) -> bool:
         """Return whether the PiSugar will start the machine for the next picture."""
@@ -219,8 +220,14 @@ class Controller:
         return self.is_alarm_saved
 
     def _follow_button(self) -> None:
+        # The PiSugar remembers the gesture which has turned the machine on. But once the button is followed, a gesture
+        # made while the PiSugar doesn't respond still counts
+        is_first_gesture_forgotten = False
         while True:
             try:
+                if not is_first_gesture_forgotten:
+                    self.services.pisugar.forget_gesture()
+                    is_first_gesture_forgotten = True
                 for gesture in self.services.pisugar.watch_button():
                     self.handle_gesture(gesture)
             except ServiceFailedError as error:
