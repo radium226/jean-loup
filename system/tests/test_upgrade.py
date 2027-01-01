@@ -99,6 +99,12 @@ def add_service(machine: Machine, command: str) -> None:
     )
 
 
+def set_clock_during_boot(machine: Machine) -> None:
+    # Otherwise, it would set the right time again at once
+    machine.run_in_slot("a", "ln -s /dev/null etc/systemd/system/systemd-timesyncd.service")
+    add_service(machine, '/usr/bin/sh -c "sleep 10; date --set tomorrow; sleep 10"')
+
+
 def add_failed_service(machine: Machine) -> None:
     add_service(machine, "/usr/bin/false")
 
@@ -118,6 +124,18 @@ def remove_kernel(machine: Machine) -> None:
 def erase_root(machine: Machine) -> None:
     # The initramfs waits in emergency mode
     machine.run("dd if=/dev/zero of=/dev/disk/by-partlabel/system-a bs=1M count=8 conv=fsync status=none")
+
+
+def test_upgrade_when_the_clock_is_set_during_the_boot(start_machine: StartMachine, upgraded_image: Path) -> None:
+    """Like on the Raspberry Pi, which only knows the time once it has the network."""
+    machine = start_machine(upgraded_image)
+    machine.wait_for_login()
+    set_clock_during_boot(machine)
+    machine.change_slot_state("a", in_progress=0)
+    machine.console.sendline("systemctl reboot")
+    assert machine.wait_for_kernel() == "a"
+    machine.wait_for_login()
+    wait_for_confirmation(machine, "a")
 
 
 @pytest.mark.parametrize(

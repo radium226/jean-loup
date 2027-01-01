@@ -224,7 +224,7 @@ PROCESS_COUNT=1 mise run test # One machine at a time, instead of 3
 mise run test --machine=raspberry-pi # With the other image
 ```
 
-With `--machine=raspberry-pi`, the tests which need the PiSugar are skipped: `linux-rpi` doesn't have `i2c-stub`. The upgrades have not been tried until their end there yet, because the SD card of QEMU is very slow.
+With `--machine=raspberry-pi`, the tests which need the PiSugar are skipped: `linux-rpi` doesn't have `i2c-stub`. Its simulated SD card is slow: an upgrade takes about 20 minutes, so run only the tests you need, with `-k` (`test_upgrade_both_slots` passes there, the other tests of the upgrades have not been tried).
 
 When a test fails, its disk and the output of its console are kept in `/tmp/pytest-of-$USER`.
 

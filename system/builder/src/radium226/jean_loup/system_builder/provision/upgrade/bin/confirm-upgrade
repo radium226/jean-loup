@@ -25,10 +25,11 @@ main()
 
     echo "The system has just been upgraded: waiting for the end of the boot... "
     declare state
+    declare -i deadline="$(( $( seconds_since_boot ) + TIMEOUT ))"
     while true; do
         state="$( systemctl is-system-running || true )"
         [[ "${state}" == "initializing" || "${state}" == "starting" ]] || break
-        if (( SECONDS >= TIMEOUT )); then
+        if (( $( seconds_since_boot ) >= deadline )); then
             state="stuck"
             break
         fi
@@ -48,6 +49,14 @@ main()
     journalctl --sync || true
     # Without logind, which could refuse because of an inhibitor
     systemctl start --job-mode="replace-irreversibly" --no-block "reboot.target" || systemctl reboot --force
+}
+
+# Unlike SECONDS, it doesn't change when the clock is set: the Raspberry Pi only knows the time once it has the network
+seconds_since_boot()
+{
+    declare uptime
+    read -r uptime _ <"/proc/uptime"
+    echo "${uptime%.*}"
 }
 
 main "${@}"

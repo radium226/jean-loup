@@ -193,9 +193,9 @@ reboot_system()
 {
     log "Rebooting... "
     trap - ERR
-    declare -i deadline="$(( SECONDS + INHIBITOR_TIMEOUT ))"
+    declare -i deadline="$(( $( seconds_since_boot ) + INHIBITOR_TIMEOUT ))"
     until systemctl reboot --check-inhibitors=yes 2>"/dev/null"; do
-        if (( SECONDS >= deadline )); then
+        if (( $( seconds_since_boot ) >= deadline )); then
             log "Rebooting anyway, after ${INHIBITOR_TIMEOUT} seconds... "
             # Without logind, which refuses to ignore an inhibitor, even for root
             systemctl start --job-mode="replace-irreversibly" --no-block "reboot.target"
@@ -203,6 +203,14 @@ reboot_system()
         fi
         sleep 5
     done
+}
+
+# Unlike SECONDS, it doesn't change when the clock is set: the Raspberry Pi only knows the time once it has the network
+seconds_since_boot()
+{
+    declare uptime
+    read -r uptime _ <"/proc/uptime"
+    echo "${uptime%.*}"
 }
 
 # On the console and in the logs, which are kept in /data
