@@ -92,7 +92,7 @@ def set_wifi_hotspot(name: str | None, password: str | None, *, enabled: bool) -
     """Create a Wi-Fi network, or stop it."""
     with _controller() as controller:
         wifi_hotspot = controller.GetWifiHotspot()["wifiHotspot"]
-        controller.SetWifiHotspot(wifi_hotspot | _without_missing_values(enabled=enabled, name=name, password=password))
+        controller.SetWifiHotspot(enabled, name or wifi_hotspot["name"], password)
 
 
 @cli.command()
@@ -111,7 +111,7 @@ def set_wifi_client(name: str | None, password: str | None, *, enabled: bool) ->
     """Join a Wi-Fi network, or leave it."""
     with _controller() as controller:
         wifi_client = controller.GetWifiClient()["wifiClient"]
-        controller.SetWifiClient(wifi_client | _without_missing_values(enabled=enabled, name=name, password=password))
+        controller.SetWifiClient(enabled, name or wifi_client["name"], password)
 
 
 @cli.command()
@@ -120,10 +120,6 @@ def power_off() -> None:
     """Power off the machine. The PiSugar starts it again for the next picture."""
     with _controller() as controller:
         controller.PowerOff()
-
-
-def _without_missing_values(**values: object) -> dict[str, object]:
-    return {name: value for name, value in values.items() if value is not None}
 
 
 def _describe_wifi_client(wifi_client: dict[str, Any], status: dict[str, Any]) -> str:

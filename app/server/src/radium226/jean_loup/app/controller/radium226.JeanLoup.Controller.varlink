@@ -9,8 +9,8 @@ type Picture(
   thumbnailPath: string
 )
 
-# A Wi-Fi network
-type Network(enabled: bool, name: string, password: string)
+# A Wi-Fi network. Nobody can read its password, because the website has no login
+type Network(enabled: bool, name: string, hasPassword: bool)
 
 # Something which is connected to the hotspot, like a phone. It has no address while it's connecting, and some phones never
 # give their name
@@ -33,8 +33,8 @@ method SetTimeLapse(enabled: bool, intervalInMinutes: int, firstPictureAt: ?stri
 # The network that the machine creates
 method GetWifiHotspot() -> (wifiHotspot: Network)
 
-# The hotspot restarts just after the reply, which can go through it
-method SetWifiHotspot(wifiHotspot: Network) -> ()
+# The hotspot restarts just after the reply, which can go through it. Without any password, it doesn't change
+method SetWifiHotspot(enabled: bool, name: string, password: ?string) -> (wifiHotspot: Network)
 
 # There is none when the hotspot is disabled
 method ListWifiHotspotDevices() -> (devices: []Device)
@@ -42,8 +42,9 @@ method ListWifiHotspotDevices() -> (devices: []Device)
 # The network that the machine joins, like the one of a house
 method GetWifiClient() -> (wifiClient: Network)
 
-# The hotspot can also restart just after the reply, because it has to use the same channel
-method SetWifiClient(wifiClient: Network) -> ()
+# The hotspot can also restart just after the reply, because it has to use the same channel. Without any
+# password, it doesn't change
+method SetWifiClient(enabled: bool, name: string, password: ?string) -> (wifiClient: Network)
 
 # Make a video with the pictures of the time-lapse. It's slow, except when there is no new picture
 method GenerateVideo() -> (path: string)

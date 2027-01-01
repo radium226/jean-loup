@@ -270,17 +270,25 @@ class Controller:
             self.schedule_changed.set()
             return self.settings.time_lapse
 
-    def set_wifi_hotspot(self, wifi_hotspot: NetworkSettings) -> None:
-        _check_network(wifi_hotspot)
-        self._change_networks(wifi_hotspot=wifi_hotspot)
+    def set_wifi_hotspot(self, *, enabled: bool, name: str, password: str | None) -> NetworkSettings:
+        """Without any password, it doesn't change."""
+        with self.settings_lock:
+            if password is None:
+                password = self.settings.wifi_hotspot.password
+            self._change_networks(wifi_hotspot=NetworkSettings(enabled, name, password))
+            return self.settings.wifi_hotspot
 
     def list_wifi_hotspot_devices(self) -> list[Device]:
         # Its service is only started when it's needed
         return self.services.wifi_hotspot.list_devices() if self.settings.wifi_hotspot.enabled else []
 
-    def set_wifi_client(self, wifi_client: NetworkSettings) -> None:
-        _check_network(wifi_client)
-        self._change_networks(wifi_client=wifi_client)
+    def set_wifi_client(self, *, enabled: bool, name: str, password: str | None) -> NetworkSettings:
+        """Without any password, it doesn't change."""
+        with self.settings_lock:
+            if password is None:
+                password = self.settings.wifi_client.password
+            self._change_networks(wifi_client=NetworkSettings(enabled, name, password))
+            return self.settings.wifi_client
 
     def get_status(self) -> Status:
         try:
@@ -298,6 +306,8 @@ class Controller:
         self.store.save(self.settings)
 
     def _change_networks(self, **networks: NetworkSettings) -> None:
+        for network in networks.values():
+            _check_network(network)
         with self.settings_lock:
             self.settings = replace(self.settings, **networks)
             self.store.save(self.settings)

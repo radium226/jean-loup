@@ -18,6 +18,7 @@ from radium226.jean_loup.app.controller import controller as controller_module
 from radium226.jean_loup.app.controller.clients import Camera, PiSugar, System, WifiClient, WifiHotspot
 from radium226.jean_loup.app.controller.controller import Controller, Services
 from radium226.jean_loup.app.controller.pictures import Intent
+from radium226.jean_loup.app.controller.settings import NetworkSettings
 from radium226.jean_loup.app.controller.system_clock import SystemClock
 
 DAY = timedelta(days=1)
@@ -211,6 +212,18 @@ def test_wrong_first_settings_are_ignored(machine: Machine, content: str) -> Non
     assert not machine.boot().settings.wifi_hotspot.enabled
 
 
+def test_a_network_keeps_its_password(machine: Machine) -> None:
+    controller = machine.boot()
+    for set_network in (controller.set_wifi_hotspot, controller.set_wifi_client):
+        set_network(enabled=True, name="Balcony", password="tomatoes")  # noqa: S106
+        set_network(enabled=False, name="Balcony", password=None)
+        assert set_network(enabled=True, name="Garden", password=None) == NetworkSettings(
+            enabled=True,
+            name="Garden",
+            password="tomatoes",  # noqa: S106
+        )
+
+
 def test_the_service(tmp_path: Path, machine: Machine, start_service: StartService) -> None:
     start_service("Controller", "radium226.jean_loup.app.controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
     with connect("Controller", timeout=30) as controller:
@@ -226,22 +239,23 @@ def test_the_service(tmp_path: Path, machine: Machine, start_service: StartServi
         expect_error(lambda: controller.SetTimeLapse(True, 0, None), "InvalidTimeLapse")  # noqa: FBT003
         expect_error(lambda: controller.SetTimeLapse(True, 90, "tomorrow"), "InvalidTimeLapse")  # noqa: FBT003
 
-        wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
+        wifi_hotspot = {"enabled": True, "name": "Balcony", "hasPassword": True}
         assert controller.ListWifiHotspotDevices() == {"devices": []}
-        controller.SetWifiHotspot(wifi_hotspot)
+        expect_error(lambda: controller.SetWifiHotspot(True, "Balcony", None), "InvalidPassword")  # noqa: FBT003
+        controller.SetWifiHotspot(True, "Balcony", "tomatoes")  # noqa: FBT003
         assert controller.GetWifiHotspot() == {"wifiHotspot": wifi_hotspot}
-        expect_error(lambda: controller.SetWifiHotspot(wifi_hotspot | {"password": "short"}), "InvalidPassword")
+        expect_error(lambda: controller.SetWifiHotspot(True, "Balcony", "short"), "InvalidPassword")  # noqa: FBT003
         wait_until(lambda: machine.is_wifi_hotspot_on)
         assert controller.ListWifiHotspotDevices() == {"devices": DEVICES}
 
         # The hotspot follows the channel of the client
-        wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}
-        controller.SetWifiClient(wifi_client)
+        wifi_client = {"enabled": True, "name": "Home", "hasPassword": True}
+        controller.SetWifiClient(True, "Home", "cucumbers")  # noqa: FBT003
         assert controller.GetWifiClient() == {"wifiClient": wifi_client}
-        expect_error(lambda: controller.SetWifiClient(wifi_client | {"name": ""}), "InvalidName")
+        expect_error(lambda: controller.SetWifiClient(True, "", None), "InvalidName")  # noqa: FBT003
         wait_until(lambda: machine.wifi_hotspot_channel == CHANNEL)
         assert controller.GetStatus()["wifiClient"] == {"state": "connected", "address": "192.168.1.50"}
-        controller.SetWifiClient(wifi_client | {"enabled": False})
+        controller.SetWifiClient(False, "Home", None)  # noqa: FBT003
         wait_until(lambda: controller.GetStatus()["wifiClient"] == {"state": "off"})
         assert machine.is_wifi_hotspot_on
 

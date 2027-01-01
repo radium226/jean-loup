@@ -103,11 +103,17 @@ def test_settings(website: Website) -> None:
     assert website.call("PUT", "time-lapse", time_lapse) == expected
     assert website.call("GET", "time-lapse") == expected
 
-    wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
-    assert website.call("PUT", "wifi-hotspot", wifi_hotspot) == wifi_hotspot
+    # The website has no login, so it never shows the passwords
+    wifi_hotspot = {"enabled": True, "name": "Balcony"}
+    expected = wifi_hotspot | {"hasPassword": True}
+    assert website.call("PUT", "wifi-hotspot", wifi_hotspot | {"password": "tomatoes"}) == expected
+    assert website.call("PUT", "wifi-hotspot", wifi_hotspot) == expected
+    assert website.call("GET", "wifi-hotspot") == expected
     wait_until(lambda: website.call("GET", "wifi-hotspot/devices") == DEVICES)
-    wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}
-    assert website.call("PUT", "wifi-client", wifi_client) == wifi_client
+    wifi_client = {"enabled": True, "name": "Home"}
+    expected = wifi_client | {"hasPassword": True}
+    assert website.call("PUT", "wifi-client", wifi_client | {"password": "cucumbers"}) == expected
+    assert website.call("GET", "wifi-client") == expected
     status, body = website.request("PUT", "/api/wifi-hotspot", wifi_hotspot | {"password": "short"})
     assert (status, json.loads(body)["error"]) == (HTTPStatus.BAD_REQUEST, "InvalidPassword")
 

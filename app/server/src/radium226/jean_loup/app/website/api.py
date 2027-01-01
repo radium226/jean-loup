@@ -71,9 +71,9 @@ async def get_wifi_hotspot(_: Request) -> ApiResponse:
 
 
 async def set_wifi_hotspot(request: Request) -> ApiResponse:
-    wifi_hotspot = await _read_content(request, "enabled", "name", "password")
-    await call_controller("SetWifiHotspot", wifiHotspot=wifi_hotspot)
-    return await get_wifi_hotspot(request)
+    wifi_hotspot = await _read_content(request, "enabled", "name", optional_names=("password",))
+    reply = await call_controller("SetWifiHotspot", **wifi_hotspot)
+    return ApiResponse(reply["wifiHotspot"])
 
 
 async def list_wifi_hotspot_devices(_: Request) -> ApiResponse:
@@ -87,9 +87,9 @@ async def get_wifi_client(_: Request) -> ApiResponse:
 
 
 async def set_wifi_client(request: Request) -> ApiResponse:
-    wifi_client = await _read_content(request, "enabled", "name", "password")
-    await call_controller("SetWifiClient", wifiClient=wifi_client)
-    return await get_wifi_client(request)
+    wifi_client = await _read_content(request, "enabled", "name", optional_names=("password",))
+    reply = await call_controller("SetWifiClient", **wifi_client)
+    return ApiResponse(reply["wifiClient"])
 
 
 async def power_off(request: Request) -> ApiResponse:

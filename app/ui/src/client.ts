@@ -37,7 +37,14 @@ export interface TimeLapse {
 export interface Network {
   enabled: boolean
   name: string
-  password: string
+  hasPassword: boolean
+}
+
+// Without any password, it doesn't change
+export interface NetworkChange {
+  enabled: boolean
+  name: string
+  password?: string
 }
 
 const MESSAGES: Record<string, string> = {
@@ -79,9 +86,9 @@ export const client = {
   setTimeLapse: (enabled: boolean, intervalInMinutes: number, firstPictureAt?: string) =>
     call<TimeLapse>('PUT', 'time-lapse', { enabled, intervalInMinutes, firstPictureAt }),
   getWifiHotspot: () => call<Network>('GET', 'wifi-hotspot'),
-  setWifiHotspot: (wifiHotspot: Network) => call<Network>('PUT', 'wifi-hotspot', wifiHotspot),
+  setWifiHotspot: (wifiHotspot: NetworkChange) => call<Network>('PUT', 'wifi-hotspot', wifiHotspot),
   listWifiHotspotDevices: () => call<Device[]>('GET', 'wifi-hotspot/devices'),
   getWifiClient: () => call<Network>('GET', 'wifi-client'),
-  setWifiClient: (wifiClient: Network) => call<Network>('PUT', 'wifi-client', wifiClient),
+  setWifiClient: (wifiClient: NetworkChange) => call<Network>('PUT', 'wifi-client', wifiClient),
   powerOff: () => call<object>('POST', 'power-off'),
 }

@@ -136,7 +136,7 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
     hotspot = json.dumps({"enabled": True, "name": "Balcony", "password": "cucumbers"})
     url = f"http://{HOTSPOT_ADDRESS}/api/wifi-hotspot"
     reply = machine.run(f"ip netns exec phone curl --silent --max-time 20 -X PUT --json '{hotspot}' {url}")
-    assert json.loads(reply) == json.loads(hotspot)
+    assert json.loads(reply) == {"enabled": True, "name": "Balcony", "hasPassword": True}
     machine.run("sleep 5; until iw dev ap0 info | grep -q 'ssid Balcony'; do sleep 1; done")
     assert not connect_phone(machine, "Balcony", "tomatoes")
     assert "Pixel-9" not in machine.run("jean-loup list-wifi-hotspot-devices")

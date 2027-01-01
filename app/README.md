@@ -72,7 +72,7 @@ The *hotspot* creates a network, and the *client* joins one, like the one of a h
 * The settings page lists the devices which are connected to the hotspot, with their name when they give it. `jean-loup list-wifi-hotspot-devices` also does
 * In the interfaces, `enabled` is what is asked, and `state` is what really happens
 
-With the hotspot, the website is at `http://jean-loup.local`, or `http://10.42.0.1` for the phones which don't support it. It has no password of its own: whoever is on the same network can use it.
+With the hotspot, the website is at `http://jean-loup.local`, or `http://10.42.0.1` for the phones which don't support it. It has no password of its own: whoever is on the same network can use it. So neither the website nor the controller ever gives the passwords of the networks, only whether there is one.
 
 ## Files
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Aperture, Power, Router, Smartphone, Wifi } from 'lucide-react'
 import { type ReactNode, type SubmitEvent, useState } from 'react'
 
-import { client, type Network, type TimeLapse } from '../client'
+import { client, type Network, type NetworkChange, type TimeLapse } from '../client'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
@@ -189,37 +189,43 @@ interface NetworkFormProps {
   network: Network
   switchLabel: string
   isOtherEnabled: boolean
-  save: (network: Network) => Promise<Network>
+  save: (change: NetworkChange) => Promise<Network>
   onSave: (network: Network) => void
   // What is said once it's saved
   children: ReactNode
 }
 
 function NetworkForm({ network, switchLabel, isOtherEnabled, save, onSave, children }: NetworkFormProps) {
-  const [{ enabled, name, password }, setNetwork] = useState(network)
-  const mutation = useMutation({ mutationFn: () => save({ enabled, name, password }), onSuccess: onSave })
+  const [enabled, setEnabled] = useState(network.enabled)
+  const [name, setName] = useState(network.name)
+  const [password, setPassword] = useState('')
+  const mutation = useMutation({
+    mutationFn: () => save({ enabled, name, password: password || undefined }),
+    onSuccess: (savedNetwork) => {
+      setPassword('')
+      onSave(savedNetwork)
+    },
+  })
 
   return (
     <form onSubmit={submit(mutation.mutate)} className="space-y-5">
-      <Switch label={switchLabel} value={enabled} onChange={(enabled) => setNetwork({ enabled, name, password })} />
+      <Switch label={switchLabel} value={enabled} onChange={setEnabled} />
       {enabled && (
         <>
           <Field label="Nom du réseau">
-            <Input
-              required
-              maxLength={32}
-              value={name}
-              onChange={(event) => setNetwork({ enabled, name: event.target.value, password })}
-            />
+            <Input required maxLength={32} value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
-          <Field label="Mot de passe" help="Au moins 8 caractères, sans accent.">
+          <Field
+            label="Mot de passe"
+            help={network.hasPassword ? 'Laissez vide pour ne pas le changer.' : 'Au moins 8 caractères, sans accent.'}
+          >
             <Input
-              required
+              required={!network.hasPassword}
               minLength={8}
               maxLength={63}
               autoComplete="off"
               value={password}
-              onChange={(event) => setNetwork({ enabled, name, password: event.target.value })}
+              onChange={(event) => setPassword(event.target.value)}
             />
           </Field>
         </>

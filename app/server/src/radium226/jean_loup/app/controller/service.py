@@ -1,8 +1,6 @@
 from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import Any
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import ServiceError
@@ -49,12 +47,12 @@ class ControllerService:
         return {"timeLapse": _format_time_lapse(time_lapse)}
 
     def GetWifiHotspot(self) -> Reply:
-        return {"wifiHotspot": asdict(self.controller.settings.wifi_hotspot)}
+        return {"wifiHotspot": _format_network(self.controller.settings.wifi_hotspot)}
 
-    def SetWifiHotspot(self, wifi_hotspot: dict[str, Any]) -> Reply:
+    def SetWifiHotspot(self, enabled: bool, name: str, password: str | None) -> Reply:  # noqa: FBT001
         with _errors_of_interface():
-            self.controller.set_wifi_hotspot(NetworkSettings(**wifi_hotspot))
-        return {}
+            wifi_hotspot = self.controller.set_wifi_hotspot(enabled=enabled, name=name, password=password)
+        return {"wifiHotspot": _format_network(wifi_hotspot)}
 
     def ListWifiHotspotDevices(self) -> Reply:
         with _errors_of_interface("WifiHotspotFailed"):
@@ -62,12 +60,12 @@ class ControllerService:
         return {"devices": [_format_device(device) for device in devices]}
 
     def GetWifiClient(self) -> Reply:
-        return {"wifiClient": asdict(self.controller.settings.wifi_client)}
+        return {"wifiClient": _format_network(self.controller.settings.wifi_client)}
 
-    def SetWifiClient(self, wifi_client: dict[str, Any]) -> Reply:
+    def SetWifiClient(self, enabled: bool, name: str, password: str | None) -> Reply:  # noqa: FBT001
         with _errors_of_interface():
-            self.controller.set_wifi_client(NetworkSettings(**wifi_client))
-        return {}
+            wifi_client = self.controller.set_wifi_client(enabled=enabled, name=name, password=password)
+        return {"wifiClient": _format_network(wifi_client)}
 
     def GenerateVideo(self) -> Reply:
         with _errors_of_interface():
@@ -130,6 +128,10 @@ def _format_picture(picture: Picture) -> Reply:
         "path": str(picture.file_path),
         "thumbnailPath": str(picture.thumbnail_file_path),
     }
+
+
+def _format_network(network: NetworkSettings) -> Reply:
+    return {"enabled": network.enabled, "name": network.name, "hasPassword": network.password != ""}
 
 
 def _format_device(device: Device) -> Reply:
