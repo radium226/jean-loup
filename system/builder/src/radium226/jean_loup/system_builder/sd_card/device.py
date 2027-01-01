@@ -23,11 +23,14 @@ class Device:
 def read_device(path: Path) -> Device:
     if not path.is_block_device():
         raise BuildError(f"{path} is not a disk!")
-    return parse_device(capture("lsblk", "--json", "--bytes", "--output", ",".join(COLUMNS), path))
+    # With --tree, because the partitions are not inside the disk otherwise
+    return parse_device(capture("lsblk", "--json", "--bytes", "--tree=PATH", "--output", ",".join(COLUMNS), path))
 
 
 def parse_device(lsblk_json: str) -> Device:
-    disk = json.loads(lsblk_json)["blockdevices"][0]
+    disk, *others = json.loads(lsblk_json)["blockdevices"]
+    if others:
+        raise BuildError(f"lsblk doesn't say what {disk['path']} contains!")
     partitions = disk.get("children", [])
     return Device(
         path=Path(disk["path"]),

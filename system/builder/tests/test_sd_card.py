@@ -59,3 +59,10 @@ def test_the_mounted_volumes_are_found_inside_the_partitions() -> None:
     device = parse_device(json.dumps({"blockdevices": [disk]}))
 
     assert device == replace(SD_CARD, partition_names=["ROOT"], mount_points=["/mnt"])
+
+
+def test_the_partitions_cannot_be_missed() -> None:
+    # lsblk gives this without --tree: a mounted partition would not be seen
+    flat_json = json.dumps({"blockdevices": [{"path": "/dev/sdb"}, {"path": "/dev/sdb1"}]})
+    with pytest.raises(BuildError):
+        parse_device(flat_json)
