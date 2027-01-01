@@ -37,14 +37,18 @@ class WifiHotspotService:
     def GetStatus(self) -> dict[str, object]:
         with self.lock, _errors_of_interface():
             if self.access_point is None or not self.access_point.is_running:
-                return {"status": {"state": "off", "clientCount": 0}}
+                return {"status": {"state": "off"}}
+            return {"status": {"state": "on", "name": self.access_point.name, "address": ADDRESS}}
+
+    def ListDevices(self) -> dict[str, object]:
+        with self.lock, _errors_of_interface():
+            if self.access_point is None or not self.access_point.is_running:
+                return {"devices": []}
             return {
-                "status": {
-                    "state": "on",
-                    "name": self.access_point.name,
-                    "address": ADDRESS,
-                    "clientCount": self.access_point.client_count,
-                }
+                "devices": [
+                    {"macAddress": device.mac_address, "address": device.address, "name": device.name}
+                    for device in self.access_point.list_devices()
+                ]
             }
 
     def _turn_off(self) -> None:

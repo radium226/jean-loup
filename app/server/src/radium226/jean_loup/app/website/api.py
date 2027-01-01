@@ -20,6 +20,7 @@ STATUSES = {
     "DiskFull": HTTPStatus.INSUFFICIENT_STORAGE,
     "NoPicture": HTTPStatus.NOT_FOUND,
     "NotRunning": HTTPStatus.SERVICE_UNAVAILABLE,
+    "WifiHotspotFailed": HTTPStatus.BAD_GATEWAY,
     "VideoFailed": HTTPStatus.INTERNAL_SERVER_ERROR,
     "PowerOffFailed": HTTPStatus.BAD_GATEWAY,
 }
@@ -75,6 +76,11 @@ async def set_wifi_hotspot(request: Request) -> ApiResponse:
     return await get_wifi_hotspot(request)
 
 
+async def list_wifi_hotspot_devices(_: Request) -> ApiResponse:
+    reply = await call_controller("ListWifiHotspotDevices")
+    return ApiResponse(reply["devices"])
+
+
 async def get_wifi_client(_: Request) -> ApiResponse:
     reply = await call_controller("GetWifiClient")
     return ApiResponse(reply["wifiClient"])
@@ -108,6 +114,7 @@ ROUTES = [
     Route("/time-lapse", set_time_lapse, methods=["PUT"]),
     Route("/wifi-hotspot", get_wifi_hotspot, methods=["GET"]),
     Route("/wifi-hotspot", set_wifi_hotspot, methods=["PUT"]),
+    Route("/wifi-hotspot/devices", list_wifi_hotspot_devices, methods=["GET"]),
     Route("/wifi-client", get_wifi_client, methods=["GET"]),
     Route("/wifi-client", set_wifi_client, methods=["PUT"]),
     Route("/power-off", power_off, methods=["POST"]),

@@ -18,6 +18,11 @@ export const statusQuery = queryOptions({
   refetchInterval: 30_000,
 })
 export const picturesQuery = queryOptions({ queryKey: ['pictures'], queryFn: client.listPictures })
+export const wifiHotspotDevicesQuery = queryOptions({
+  queryKey: ['wifi-hotspot', 'devices'],
+  queryFn: client.listWifiHotspotDevices,
+  refetchInterval: 5_000,
+})
 
 // The forms start with these values, so they must never be old ones: nothing is kept once the page is closed
 export const timeLapseQuery = queryOptions({ queryKey: ['time-lapse'], queryFn: client.getTimeLapse, gcTime: 0 })

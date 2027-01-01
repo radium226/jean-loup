@@ -117,12 +117,15 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
 
     assert not connect_phone(machine, "Balcony", "potatoes")
     assert connect_phone(machine, "Balcony", "tomatoes")
-    machine.run("ip netns exec phone dhcpcd --ipv4only --oneshot --waitip=4 --nohook resolv.conf wlan1", 90)
+    machine.run(
+        "ip netns exec phone dhcpcd --ipv4only --oneshot --waitip=4 --nohook resolv.conf --hostname=Pixel-9 wlan1", 90
+    )
     phone = machine.run("ip netns exec phone ip -json -4 addr show wlan1")
     phone_address = json.loads(phone)[0]["addr_info"][0]["local"]
     assert phone_address.startswith("10.42.0.")
     assert phone_address != HOTSPOT_ADDRESS
     assert machine.run("ip netns exec phone ip route show default") == ""
+    assert machine.run("jean-loup list-wifi-hotspot-devices").endswith(f"{phone_address} Pixel-9")
 
     # http://jean-loup.local
     mdns_query = MDNS_QUERY.replace("ADDRESS", repr(phone_address))
@@ -136,6 +139,7 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
     assert json.loads(reply) == json.loads(hotspot)
     machine.run("sleep 5; until iw dev ap0 info | grep -q 'ssid Balcony'; do sleep 1; done")
     assert not connect_phone(machine, "Balcony", "tomatoes")
+    assert machine.run("jean-loup list-wifi-hotspot-devices") == ""
     assert connect_phone(machine, "Balcony", "cucumbers")
 
 

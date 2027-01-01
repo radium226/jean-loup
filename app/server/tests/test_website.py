@@ -9,6 +9,7 @@ import pytest
 from click.testing import CliRunner
 from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
+from fakes.wifi_hotspot import DEVICES
 from starlette.testclient import TestClient
 
 from radium226.jean_loup.app.command import cli
@@ -104,6 +105,7 @@ def test_settings(website: Website) -> None:
 
     wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
     assert website.call("PUT", "wifi-hotspot", wifi_hotspot) == wifi_hotspot
+    wait_until(lambda: website.call("GET", "wifi-hotspot/devices") == DEVICES)
     wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}
     assert website.call("PUT", "wifi-client", wifi_client) == wifi_client
     status, body = website.request("PUT", "/api/wifi-hotspot", wifi_hotspot | {"password": "short"})
@@ -169,6 +171,7 @@ def test_the_command(website: Website) -> None:
     status = run("status")
     assert "87 %" in status
     assert "Balcony" in status
+    assert "10.42.0.101 Pixel-9" in run("list-wifi-hotspot-devices")
     assert "disabled" in run("stop-time-lapse")
     assert website.call("GET", "time-lapse") == {"enabled": False, "intervalInMinutes": 90}
 

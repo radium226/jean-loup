@@ -15,6 +15,7 @@ from radium226.jean_loup.app.common.wifi_card import (
     stop_process,
     write_config,
 )
+from radium226.jean_loup.app.wifi_hotspot.devices import Device, list_devices
 
 INTERFACE_NAME = "ap0"
 
@@ -58,9 +59,8 @@ class AccessPoint:
     def is_running(self) -> bool:
         return self.process is not None and self.process.poll() is None
 
-    @property
-    def client_count(self) -> int:
-        return run_command("iw", "dev", INTERFACE_NAME, "station", "dump").count("Station ")
+    def list_devices(self) -> list[Device]:
+        return list_devices(INTERFACE_NAME)
 
 
 def create_hostapd_config(name: str, password: str, channel: int) -> str:

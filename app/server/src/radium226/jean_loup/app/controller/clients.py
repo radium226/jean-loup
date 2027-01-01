@@ -70,6 +70,15 @@ class PiSugar:
                 yield reply["button"]["gesture"]
 
 
+@dataclass(frozen=True)
+class Device:
+    """Something which is connected to the hotspot, like a phone."""
+
+    mac_address: str
+    address: str | None
+    name: str | None
+
+
 class WifiHotspot:
     TIMEOUT = 60
 
@@ -80,6 +89,11 @@ class WifiHotspot:
     def turn_off(self) -> None:
         with _call("WifiHotspot", self.TIMEOUT) as wifi_hotspot:
             wifi_hotspot.TurnOff()
+
+    def list_devices(self) -> list[Device]:
+        with _call("WifiHotspot", self.TIMEOUT) as wifi_hotspot:
+            devices = wifi_hotspot.ListDevices()["devices"]
+        return [Device(device["macAddress"], device.get("address"), device.get("name")) for device in devices]
 
 
 @dataclass(frozen=True)

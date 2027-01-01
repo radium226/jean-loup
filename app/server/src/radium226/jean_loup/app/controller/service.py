@@ -7,7 +7,7 @@ from typing import Any
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import ServiceError
 from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPasswordError
-from radium226.jean_loup.app.controller.clients import ServiceFailedError
+from radium226.jean_loup.app.controller.clients import Device, ServiceFailedError
 from radium226.jean_loup.app.controller.controller import (
     Controller,
     InvalidTimeLapseError,
@@ -55,6 +55,11 @@ class ControllerService:
         with _errors_of_interface():
             self.controller.set_wifi_hotspot(NetworkSettings(**wifi_hotspot))
         return {}
+
+    def ListWifiHotspotDevices(self) -> Reply:
+        with _errors_of_interface("WifiHotspotFailed"):
+            devices = self.controller.list_wifi_hotspot_devices()
+        return {"devices": [_format_device(device) for device in devices]}
 
     def GetWifiClient(self) -> Reply:
         return {"wifiClient": asdict(self.controller.settings.wifi_client)}
@@ -125,6 +130,10 @@ def _format_picture(picture: Picture) -> Reply:
         "path": str(picture.file_path),
         "thumbnailPath": str(picture.thumbnail_file_path),
     }
+
+
+def _format_device(device: Device) -> Reply:
+    return {"macAddress": device.mac_address, "address": device.address, "name": device.name}
 
 
 def _format_time_lapse(time_lapse: TimeLapse) -> Reply:

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Aperture, Power, Router, Wifi } from 'lucide-react'
+import { Aperture, Power, Router, Smartphone, Wifi } from 'lucide-react'
 import { type ReactNode, type SubmitEvent, useState } from 'react'
 
 import { client, type Network, type TimeLapse } from '../client'
@@ -10,7 +10,7 @@ import { Field, Input, Switch } from '../components/Fields'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
 import { formatDayAndTime, fromLocalInput, toLocalInput } from '../dates'
-import { statusQuery, timeLapseQuery, wifiClientQuery, wifiHotspotQuery } from '../queries'
+import { statusQuery, timeLapseQuery, wifiClientQuery, wifiHotspotDevicesQuery, wifiHotspotQuery } from '../queries'
 
 const MINUTES = { name: 'minutes', minutes: 1 }
 const UNITS = [{ name: 'jours', minutes: 24 * 60 }, { name: 'heures', minutes: 60 }, MINUTES]
@@ -118,7 +118,29 @@ function WifiHotspotCard({ wifiHotspot, isWifiClientEnabled }: { wifiHotspot: Ne
       >
         Enregistré. Le point d'accès redémarre : il faudra peut-être vous y reconnecter.
       </NetworkForm>
+      {wifiHotspot.enabled && <WifiHotspotDevices />}
     </Card>
+  )
+}
+
+function WifiHotspotDevices() {
+  const { data: devices, error } = useQuery(wifiHotspotDevicesQuery)
+  if (error) return <Message>La liste des appareils connectés n'est pas disponible.</Message>
+  if (!devices) return null
+  return (
+    <section className="grid gap-2">
+      <h3 className="font-semibold">Appareils connectés ({devices.length})</h3>
+      {devices.length === 0 && <p className="text-muted">Aucun appareil pour le moment.</p>}
+      <ul className="grid gap-2">
+        {devices.map(({ macAddress, address, name }) => (
+          <li key={macAddress} className="flex items-center gap-2.5">
+            <Smartphone aria-hidden className="size-5 shrink-0 text-muted" />
+            <span className="min-w-0 truncate">{name ?? 'Appareil sans nom'}</span>
+            <span className="ml-auto shrink-0 text-muted text-sm">{address ?? 'Connexion…'}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

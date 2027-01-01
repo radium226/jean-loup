@@ -5,6 +5,13 @@ export interface WifiClientStatus {
   address?: string
 }
 
+// Something which is connected to the hotspot. It has no address while it's connecting, and some phones never give their name
+export interface Device {
+  macAddress: string
+  address?: string
+  name?: string
+}
+
 export interface Status {
   now: string
   batteryPercentage?: number
@@ -73,6 +80,7 @@ export const client = {
     call<TimeLapse>('PUT', 'time-lapse', { enabled, intervalInMinutes, firstPictureAt }),
   getWifiHotspot: () => call<Network>('GET', 'wifi-hotspot'),
   setWifiHotspot: (wifiHotspot: Network) => call<Network>('PUT', 'wifi-hotspot', wifiHotspot),
+  listWifiHotspotDevices: () => call<Device[]>('GET', 'wifi-hotspot/devices'),
   getWifiClient: () => call<Network>('GET', 'wifi-client'),
   setWifiClient: (wifiClient: Network) => call<Network>('PUT', 'wifi-client', wifiClient),
   powerOff: () => call<object>('POST', 'power-off'),

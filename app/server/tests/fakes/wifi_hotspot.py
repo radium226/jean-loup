@@ -6,6 +6,12 @@ from radium226.jean_loup.app import wifi_hotspot
 from radium226.jean_loup.app.common.varlink import serve
 from radium226.jean_loup.app.wifi_hotspot.service import SERVICE_NAME
 
+DEVICES = [
+    {"macAddress": "02:00:00:00:01:00", "address": "10.42.0.101", "name": "Pixel-9"},
+    {"macAddress": "02:00:00:00:02:00", "address": "10.42.0.102"},
+    {"macAddress": "02:00:00:00:03:00"},
+]
+
 
 class FakeWifiHotspotService:
     def __init__(self, folder_path: Path) -> None:
@@ -21,9 +27,12 @@ class FakeWifiHotspotService:
 
     def GetStatus(self) -> dict[str, object]:
         if not self.file_path.exists():
-            return {"status": {"state": "off", "clientCount": 0}}
+            return {"status": {"state": "off"}}
         name = json.loads(self.file_path.read_text())["name"]
-        return {"status": {"state": "on", "name": name, "address": "10.42.0.1", "clientCount": 1}}
+        return {"status": {"state": "on", "name": name, "address": "10.42.0.1"}}
+
+    def ListDevices(self) -> dict[str, object]:
+        return {"devices": DEVICES if self.file_path.exists() else []}
 
 
 if __name__ == "__main__":

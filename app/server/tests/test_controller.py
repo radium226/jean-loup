@@ -10,6 +10,7 @@ import varlink
 from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
 from fakes.wifi_client import CHANNEL
+from fakes.wifi_hotspot import DEVICES
 
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.varlink import connect, error_name
@@ -226,10 +227,12 @@ def test_the_service(tmp_path: Path, machine: Machine, start_service: StartServi
         expect_error(lambda: controller.SetTimeLapse(True, 90, "tomorrow"), "InvalidTimeLapse")  # noqa: FBT003
 
         wifi_hotspot = {"enabled": True, "name": "Balcony", "password": "tomatoes"}
+        assert controller.ListWifiHotspotDevices() == {"devices": []}
         controller.SetWifiHotspot(wifi_hotspot)
         assert controller.GetWifiHotspot() == {"wifiHotspot": wifi_hotspot}
         expect_error(lambda: controller.SetWifiHotspot(wifi_hotspot | {"password": "short"}), "InvalidPassword")
         wait_until(lambda: machine.is_wifi_hotspot_on)
+        assert controller.ListWifiHotspotDevices() == {"devices": DEVICES}
 
         # The hotspot follows the channel of the client
         wifi_client = {"enabled": True, "name": "Home", "password": "cucumbers"}

@@ -11,6 +11,7 @@ from radium226.jean_loup.app.common.dates import format_date, now
 from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPasswordError, check_network
 from radium226.jean_loup.app.controller.clients import (
     Camera,
+    Device,
     PiSugar,
     ServiceFailedError,
     System,
@@ -272,6 +273,10 @@ class Controller:
     def set_wifi_hotspot(self, wifi_hotspot: NetworkSettings) -> None:
         _check_network(wifi_hotspot)
         self._change_networks(wifi_hotspot=wifi_hotspot)
+
+    def list_wifi_hotspot_devices(self) -> list[Device]:
+        # Its service is only started when it's needed
+        return self.services.wifi_hotspot.list_devices() if self.settings.wifi_hotspot.enabled else []
 
     def set_wifi_client(self, wifi_client: NetworkSettings) -> None:
         _check_network(wifi_client)

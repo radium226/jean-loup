@@ -12,6 +12,10 @@ type Picture(
 # A Wi-Fi network
 type Network(enabled: bool, name: string, password: string)
 
+# Something which is connected to the hotspot, like a phone. It has no address while it's connecting, and some phones never
+# give their name
+type Device(macAddress: string, address: ?string, name: ?string)
+
 type WifiClientStatus(state: (off, connecting, connected, wrong_password), address: ?string)
 
 type TimeLapse(enabled: bool, intervalInMinutes: int, nextPictureAt: ?string)
@@ -32,6 +36,9 @@ method GetWifiHotspot() -> (wifiHotspot: Network)
 # The hotspot restarts just after the reply, which can go through it
 method SetWifiHotspot(wifiHotspot: Network) -> ()
 
+# There is none when the hotspot is disabled
+method ListWifiHotspotDevices() -> (devices: []Device)
+
 # The network that the machine joins, like the one of a house
 method GetWifiClient() -> (wifiClient: Network)
 
@@ -49,6 +56,8 @@ method PowerOff() -> ()
 error CameraFailed(reason: string)
 
 error DiskFull()
+
+error WifiHotspotFailed(reason: string)
 
 error NoPicture()
 

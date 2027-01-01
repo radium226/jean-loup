@@ -96,6 +96,14 @@ def set_wifi_hotspot(name: str | None, password: str | None, *, enabled: bool) -
 
 
 @cli.command()
+def list_wifi_hotspot_devices() -> None:
+    """Show the devices which are connected to the hotspot."""
+    with _controller() as controller:
+        for device in controller.ListWifiHotspotDevices()["devices"]:
+            echo(f"{device['macAddress']} {device.get('address', '(connecting)')} {device.get('name', '')}".strip())
+
+
+@cli.command()
 @option("--name", help="The name of the network.")
 @option("--password", help="Between 8 and 63 characters. By default, it doesn't change.")
 @option("--enabled/--disabled", default=True, show_default=True)
