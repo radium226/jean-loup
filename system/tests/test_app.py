@@ -99,8 +99,9 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run("ls -1 /usr/lib/jean-loup").split() == programs
 
     # The whole application restarts, then the services start again when they are needed
+    # systemctl only waits for the target, and not for the units which are part of it
     machine.run("systemctl stop jean-loup.target")
-    assert machine.run("systemctl list-units --plain --no-legend 'jean-loup*'") == ""
+    machine.run("until ! systemctl list-units --plain --no-legend 'jean-loup*' | grep .; do sleep 1; done")
     machine.run("systemctl start jean-loup.target && systemctl restart jean-loup.target")
     machine.run("systemctl is-active jean-loup.target jean-loup-website.service jean-loup-camera.socket")
     assert isinstance(call_api(machine, "POST", "pictures"), dict)
