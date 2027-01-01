@@ -218,6 +218,10 @@ def test_wifi_client_and_hotspot(start_machine: StartMachine) -> None:
     wait_for_wifi_hotspot(machine, channel=1)
     assert machine.run("systemctl --failed --quiet") == ""
 
+    # They can look whether the Wi-Fi is blocked
+    units = "-u jean-loup-wifi-client -u jean-loup-wifi-hotspot"
+    assert machine.run(f"journalctl -b --output=cat {units} | grep 'rfkill: Cannot' | sort | uniq -c") == ""
+
 
 def add_wifi_cards(machine: Machine, *owners: str) -> None:
     """Simulate the Wi-Fi card of the machine, and the ones of other devices, which each have their own network."""
