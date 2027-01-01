@@ -3,7 +3,7 @@ Description=Wi-Fi client of Jean-Loup
 PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/lib/jean-loup/jean-loup-wifi-client
+ExecStart=/usr/lib/jean-loup/wifi-client
 User=jean-loup-wifi-client
 RuntimeDirectory=jean-loup-wifi-client
 # wpa_supplicant receives the keys in raw packets

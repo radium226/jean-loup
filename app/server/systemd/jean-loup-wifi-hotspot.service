@@ -3,7 +3,7 @@ Description=Wi-Fi hotspot of Jean-Loup
 PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/lib/jean-loup/jean-loup-wifi-hotspot
+ExecStart=/usr/lib/jean-loup/wifi-hotspot
 User=jean-loup-wifi-hotspot
 RuntimeDirectory=jean-loup-wifi-hotspot
 # hostapd receives the passwords in raw packets

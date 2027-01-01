@@ -8,7 +8,7 @@ RequiresMountsFor=/data/app
 [Service]
 # Only started once it can reply, so an upgrade which breaks it is not confirmed
 Type=notify
-ExecStart=/usr/lib/jean-loup/jean-loup-website
+ExecStart=/usr/lib/jean-loup/website
 Restart=on-failure
 RestartSec=5
 User=jean-loup-website

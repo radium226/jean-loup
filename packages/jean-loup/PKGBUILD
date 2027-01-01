@@ -40,9 +40,13 @@ package()
     cd "radium226_jean_loup-${pkgver}"
     python -m installer --destdir="${pkgdir}" dist/*.whl
 
-    # Only systemd runs the services, so they are not with the commands. Arch Linux has no libexec folder
+    # Only systemd runs the services, so they are not with the commands. Arch Linux has no libexec folder.
+    # In their own folder, they don't need the name of the application: jean-loup-camera is jean-loup/camera
     install -d "${pkgdir}/usr/lib/jean-loup"
-    mv "${pkgdir}/usr/bin/jean-loup-"* "${pkgdir}/usr/lib/jean-loup/"
+    declare program_path
+    for program_path in "${pkgdir}/usr/bin/jean-loup-"*; do
+        mv "${program_path}" "${pkgdir}/usr/lib/jean-loup/${program_path##*/jean-loup-}"
+    done
 
     declare systemd_folder_path="${pkgdir}/usr/lib/systemd"
     install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket,target}

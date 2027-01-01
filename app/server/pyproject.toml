@@ -38,7 +38,7 @@ dev = [
 
 [project.scripts]
 jean-loup = "radium226.jean_loup.app.command:cli"
-# The services. systemd starts them, with units of the same names
+# The services. systemd starts them, and the Arch Linux package moves them to /usr/lib/jean-loup/
 jean-loup-camera = "radium226.jean_loup.app.camera.main:main"
 jean-loup-controller = "radium226.jean_loup.app.controller.main:main"
 jean-loup-pisugar = "radium226.jean_loup.app.pisugar.main:main"

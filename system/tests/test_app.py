@@ -95,6 +95,8 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
 
     # Only the command is for the users
     assert machine.run("ls /usr/bin/jean-loup*") == "/usr/bin/jean-loup"
+    programs = ["camera", "controller", "pisugar", "website", "wifi-client", "wifi-hotspot"]
+    assert machine.run("ls -1 /usr/lib/jean-loup").split() == programs
 
     # The whole application restarts, then the services start again when they are needed
     machine.run("systemctl stop jean-loup.target")
