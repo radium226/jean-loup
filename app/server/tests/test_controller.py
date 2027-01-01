@@ -225,7 +225,7 @@ def test_a_network_keeps_its_password(machine: Machine) -> None:
 
 
 def test_the_service(tmp_path: Path, machine: Machine, start_service: StartService) -> None:
-    start_service("Controller", "jean-loup", "controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
+    start_service("Controller", "jean-loup-controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
     with connect("Controller", timeout=30) as controller:
         assert controller.GetStatus()["batteryPercentage"] == 87
         picture = controller.TakePicture()["picture"]
@@ -269,7 +269,7 @@ def test_the_picture_is_taken_on_time_while_the_machine_is_on(
 ) -> None:
     now = datetime.now(UTC)
     machine.plan(next_picture_at=now + timedelta(seconds=4), alarm_at=None)
-    start_service("Controller", "jean-loup", "controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
+    start_service("Controller", "jean-loup-controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
     assert not list((tmp_path / "pictures").glob("*.jpg"))
     wait_until(lambda: list((tmp_path / "pictures").glob("*_time_lapse.jpg")))
 

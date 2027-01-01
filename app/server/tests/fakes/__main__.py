@@ -37,8 +37,8 @@ def main() -> None:
             ("python", "-m", "fakes.pisugar", folder),
             ("python", "-m", "fakes.wifi_hotspot", folder),
             ("python", "-m", "fakes.wifi_client", folder),
-            ("jean-loup", "controller"),
-            ("jean-loup", "website"),
+            ("jean-loup-controller",),
+            ("jean-loup-website",),
         ]
         processes = []
         try:

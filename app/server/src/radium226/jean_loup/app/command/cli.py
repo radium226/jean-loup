@@ -6,7 +6,6 @@ from typing import Any
 import varlink
 from click import ClickException, DateTime, IntRange, confirmation_option, echo, group, option, version_option
 
-from radium226.jean_loup.app.command.services import create_service_commands
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import connect, error_reason
 
@@ -18,10 +17,6 @@ VIDEO_TIMEOUT = 60 * 60
 @version_option(package_name="radium226-jean-loup")
 def cli() -> None:
     """Take time-lapses of plants with a Raspberry Pi."""
-
-
-for service_command in create_service_commands():
-    cli.add_command(service_command)
 
 
 @cli.command()

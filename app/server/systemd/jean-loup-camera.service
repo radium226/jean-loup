@@ -3,7 +3,7 @@ Description=Camera of Jean-Loup
 PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/bin/jean-loup camera
+ExecStart=/usr/bin/jean-loup-camera
 User=jean-loup-camera
 # The controller reads the pictures there
 RuntimeDirectory=jean-loup-camera

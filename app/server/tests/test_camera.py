@@ -24,8 +24,7 @@ def test_pictures_are_taken_by_rpicam_still(
     program_path.chmod(0o755)
     start_service(
         "Camera",
-        "jean-loup",
-        "camera",
+        "jean-loup-camera",
         RUNTIME_DIRECTORY=tmp_path,
         PATH=f"{tmp_path}:{os.environ['PATH']}",
     )

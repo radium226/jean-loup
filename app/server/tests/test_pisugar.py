@@ -68,7 +68,7 @@ def press_button(device: Device, value: int) -> None:
 
 
 def test_the_service_runs_without_any_pisugar(start_service: StartService) -> None:
-    start_service("PiSugar", "jean-loup", "pisugar", JEAN_LOUP_I2C_BUS="99")
+    start_service("PiSugar", "jean-loup-pisugar", JEAN_LOUP_I2C_BUS="99")
     for _ in range(2):
         with connect("PiSugar", timeout=10) as pisugar, pytest.raises(varlink.VarlinkError) as error:
             pisugar.GetStatus()

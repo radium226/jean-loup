@@ -38,6 +38,13 @@ dev = [
 
 [project.scripts]
 jean-loup = "radium226.jean_loup.app.command:cli"
+# The services. systemd starts them, with units of the same names
+jean-loup-camera = "radium226.jean_loup.app.camera.main:main"
+jean-loup-controller = "radium226.jean_loup.app.controller.main:main"
+jean-loup-pisugar = "radium226.jean_loup.app.pisugar.main:main"
+jean-loup-website = "radium226.jean_loup.app.website.main:main"
+jean-loup-wifi-client = "radium226.jean_loup.app.wifi_client.main:main"
+jean-loup-wifi-hotspot = "radium226.jean_loup.app.wifi_hotspot.main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
