@@ -222,12 +222,12 @@ class Controller:
     def _follow_button(self) -> None:
         # The PiSugar remembers the gesture which has turned the machine on. But once the button is followed, a gesture
         # made while the PiSugar doesn't respond still counts
-        is_first_gesture_forgotten = False
+        are_first_gestures_forgotten = False
         while True:
             try:
-                if not is_first_gesture_forgotten:
-                    self.services.pisugar.forget_gesture()
-                    is_first_gesture_forgotten = True
+                if not are_first_gestures_forgotten:
+                    self.services.pisugar.forget_gestures()
+                    are_first_gestures_forgotten = True
                 for gesture in self.services.pisugar.watch_button():
                     self.handle_gesture(gesture)
             except ServiceFailedError as error:
@@ -245,6 +245,8 @@ class Controller:
                     self.set_time_lapse(enabled=False, interval=interval, first_picture_at=None)
                 case "long_tap":
                     self.set_time_lapse(enabled=True, interval=interval, first_picture_at=now() + interval)
+                case "power_off":
+                    self.power_off()
         except ServiceFailedError, DiskFullError:
             logger.exception("The gesture has failed")
 

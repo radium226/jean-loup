@@ -65,6 +65,8 @@ When the machine starts, the controller compares the time with the alarm of the 
 
 The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps). What was done with the button before the controller started is ignored, as it may be what turned the machine on.
 
+The PiSugar also has a power button. Held for more than 2 seconds, it asks the controller to power off, like the website does, instead of cutting the power while the SD card is being written. This is the [soft shutdown](https://github.com/PiSugar/pisugar-doc/blob/HEAD/docs/product-wiki/battery/pisugar3/pisugar-3-i2c.md) of the PiSugar 3, which is enabled once the controller follows the buttons: before, it still cuts the power.
+
 ## Wi-Fi hotspot and Wi-Fi client
 
 The *hotspot* creates a network, and the *client* joins one, like the one of a house. Both have the same settings and the same methods, and they can be on at the same time:

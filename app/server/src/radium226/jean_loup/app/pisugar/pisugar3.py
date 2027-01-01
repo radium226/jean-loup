@@ -11,6 +11,7 @@ I2C_ADDRESS = 0x57
 
 class Register(IntEnum):
     CONTROL = 0x02
+    POWER_BUTTON = 0x03
     POWER_OFF_DELAY = 0x09
     TAP = 0x08
     WRITE_PROTECTION = 0x0B
@@ -30,6 +31,8 @@ class Register(IntEnum):
 
 
 OUTPUT_ENABLED = 0b0010_0000  # In CONTROL: the power of the machine
+POWER_OFF_REQUESTS_ENABLED = 0b0001_0000  # In POWER_BUTTON: it asks, instead of cutting the power
+POWER_OFF_REQUESTED = 0b0000_1000
 TAP_MASK = 0b0000_0011
 ALARM_ENABLED = 0b1000_0000
 EVERY_DAY = 0b0111_1111  # The 7 days. The legacy application only had 6 of them
@@ -43,6 +46,7 @@ class Gesture(StrEnum):
     SINGLE_TAP = "single_tap"
     DOUBLE_TAP = "double_tap"
     LONG_TAP = "long_tap"
+    POWER_OFF = "power_off"
 
 
 GESTURES = {1: Gesture.SINGLE_TAP, 2: Gesture.DOUBLE_TAP, 3: Gesture.LONG_TAP}
@@ -128,8 +132,23 @@ class PiSugar3:
         with self._write_allowed():
             self._change_bits(Register.ALARM_CONTROL, ALARM_ENABLED, 0)
 
+    def enable_power_off_requests(self) -> None:
+        """Otherwise, the power button cuts the power without telling anybody."""
+        with self._write_allowed():
+            self._change_bits(Register.POWER_BUTTON, POWER_OFF_REQUESTS_ENABLED, POWER_OFF_REQUESTS_ENABLED)
+
+    def forget_gestures(self) -> None:
+        with self._write_allowed():
+            self._change_bits(Register.TAP, TAP_MASK, 0)
+            self._change_bits(Register.POWER_BUTTON, POWER_OFF_REQUESTED, 0)
+
     def read_gesture(self) -> Gesture | None:
         """Return what has been done with the button since the last time."""
+        request_mask = POWER_OFF_REQUESTS_ENABLED | POWER_OFF_REQUESTED
+        if self.device.read(Register.POWER_BUTTON) & request_mask == request_mask:
+            # The tap may be the same press
+            self.forget_gestures()
+            return Gesture.POWER_OFF
         gesture = GESTURES.get(self.device.read(Register.TAP) & TAP_MASK)
         if gesture is not None:
             with self._write_allowed():

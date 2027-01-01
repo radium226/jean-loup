@@ -43,12 +43,15 @@ class PiSugarService:
             pisugar.write_clock(parse_date(now))
         return {}
 
-    def ForgetGesture(self) -> dict[str, object]:
+    def ForgetGestures(self) -> dict[str, object]:
         with self._pisugar() as pisugar:
-            pisugar.read_gesture()
+            pisugar.forget_gestures()
         return {}
 
     def WatchButton(self, _request: socket.socket) -> Generator[dict[str, object]]:
+        # Only once somebody listens to them
+        with self._pisugar() as pisugar:
+            pisugar.enable_power_off_requests()
         while not is_disconnected(_request):
             with self._pisugar() as pisugar:
                 gesture = pisugar.read_gesture()

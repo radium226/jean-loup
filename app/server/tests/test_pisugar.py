@@ -9,7 +9,7 @@ from fakes.pisugar import create_fake_pisugar
 
 from radium226.jean_loup.app.common.varlink import connect, error_name
 from radium226.jean_loup.app.pisugar import smbus
-from radium226.jean_loup.app.pisugar.pisugar3 import EVERY_DAY, OUTPUT_ENABLED, Device, Register
+from radium226.jean_loup.app.pisugar.pisugar3 import EVERY_DAY, OUTPUT_ENABLED, WRITE_ALLOWED, Device, Register
 
 DATE = datetime(2026, 12, 31, 23, 59, 58, tzinfo=UTC)
 
@@ -90,10 +90,35 @@ def test_the_service(tmp_path: Path, start_service: StartService) -> None:
             press_button(fake_pisugar.device, value)
             assert next(replies) == {"button": {"gesture": gesture}}
 
+        # The power button doesn't cut the power anymore. It's not also the tap of the same press
+        assert fake_pisugar.device.read(Register.POWER_BUTTON) == 0b0001_0000
+        press_button(fake_pisugar.device, 3)
+        press_power_button(fake_pisugar.device)
+        assert next(replies) == {"button": {"gesture": "power_off"}}
+        assert fake_pisugar.device.read(Register.POWER_BUTTON) == 0b0001_0000
+        assert fake_pisugar.device.read(Register.TAP) == 0
+
 
 def press_button(device: Device, value: int) -> None:
     for register, register_value in ((Register.WRITE_PROTECTION, 0x29), (Register.TAP, value)):
         device.write(register, register_value)
+
+
+def press_power_button(device: Device) -> None:
+    device.write(Register.WRITE_PROTECTION, WRITE_ALLOWED)
+    device.write(Register.POWER_BUTTON, device.read(Register.POWER_BUTTON) | 0b0000_1000)
+
+
+def test_the_power_button_only_changes_its_own_bits(tmp_path: Path) -> None:
+    pisugar = create_fake_pisugar(tmp_path)
+    with pisugar._write_allowed():  # noqa: SLF001
+        pisugar.device.write(Register.POWER_BUTTON, 0b0100_1000)
+    # A request doesn't count as long as they are not enabled
+    assert pisugar.read_gesture() is None
+    pisugar.forget_gestures()
+    assert pisugar.device.read(Register.POWER_BUTTON) == 0b0100_0000
+    pisugar.enable_power_off_requests()
+    assert pisugar.device.read(Register.POWER_BUTTON) == 0b0101_0000
 
 
 def test_the_service_runs_without_any_pisugar(start_service: StartService) -> None:

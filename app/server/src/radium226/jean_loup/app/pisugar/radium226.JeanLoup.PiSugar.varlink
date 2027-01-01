@@ -1,7 +1,7 @@
 # Drives the PiSugar 3: its clock, its alarm, its battery and its button
 interface radium226.JeanLoup.PiSugar
 
-type Button(gesture: (single_tap, double_tap, long_tap))
+type Button(gesture: (single_tap, double_tap, long_tap, power_off))
 
 # The alarm has no date: it rings every day at the same time (HH:MM:SS, in UTC)
 method GetStatus() -> (now: string, batteryPercentage: int, alarmTime: ?string)
@@ -13,10 +13,11 @@ method DisableAlarm() -> ()
 
 method SetClock(now: string) -> ()
 
-# Ignore what has been done with the button until now
-method ForgetGesture() -> ()
+# Ignore what has been done with the buttons until now
+method ForgetGestures() -> ()
 
-# Reply each time the button is pressed (it needs "more")
+# Reply each time a button is pressed (it needs "more"). The power button then asks to power off (power_off),
+# instead of cutting the power
 method WatchButton() -> (button: Button)
 
 error NotResponding(reason: string)

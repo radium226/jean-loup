@@ -12,7 +12,7 @@ from conftest import FAKE_SERVICES, StartService, wait_until
 from fakes.pisugar import create_fake_pisugar
 from fakes.wifi_client import CHANNEL
 from fakes.wifi_hotspot import DEVICES
-from test_pisugar import press_button
+from test_pisugar import press_button, press_power_button
 
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.varlink import connect, error_name
@@ -190,8 +190,11 @@ def test_the_gesture_which_turns_the_machine_on_is_ignored(
     tmp_path: Path, machine: Machine, start_service: StartService
 ) -> None:
     press_button(machine.pisugar.device, 3)
+    press_power_button(machine.pisugar.device)
     start_service("Controller", "jean-loup-controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
-    wait_until(lambda: machine.pisugar.device.read(Register.TAP) == 0)
+    # Only the requests are enabled: the old one is forgotten
+    wait_until(lambda: machine.pisugar.device.read(Register.POWER_BUTTON) == 0b0001_0000)
+    assert machine.pisugar.device.read(Register.TAP) == 0
     with connect("Controller", timeout=30) as controller:
         # More than the period of the button
         time.sleep(1)
@@ -212,6 +215,17 @@ def test_the_button(machine: Machine) -> None:
     assert machine.pisugar.read_alarm() is None
     controller.handle_gesture("single_tap")
     assert [picture.intent for picture in controller.pictures.list_all()] == [Intent.AD_HOC]
+
+
+def test_the_power_button(machine: Machine) -> None:
+    controller = machine.boot()
+    controller.handle_gesture("long_tap")
+    machine.pisugar.disable_alarm()
+    controller.is_alarm_saved = False
+    controller.handle_gesture("power_off")
+    assert is_powered_off(controller)
+    # The next picture will still be taken
+    assert machine.pisugar.read_alarm() is not None
 
 
 def test_the_first_settings_are_only_imported_once(machine: Machine) -> None:
