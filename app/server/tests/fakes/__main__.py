@@ -15,6 +15,7 @@ from radium226.jean_loup.app.controller.pictures import Intent, Pictures
 PORT = 8080
 LOCALHOST = "127.0.0.1"
 PICTURE_COUNT = 9
+FAKE_PROGRAMS_FOLDER_PATH = Path(__file__).with_name("bin")
 
 
 def main() -> None:
@@ -26,6 +27,7 @@ def main() -> None:
         _create_pictures(folder_path)
         env = {
             **os.environ,
+            "PATH": f"{FAKE_PROGRAMS_FOLDER_PATH}:{os.environ['PATH']}",
             "JEAN_LOUP_SOCKETS_FOLDER": folder,
             "JEAN_LOUP_SYSTEMD_FOLDER": folder,  # Never the one of this computer
             "JEAN_LOUP_DATA_FOLDER": folder,

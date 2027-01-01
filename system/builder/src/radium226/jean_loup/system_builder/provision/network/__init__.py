@@ -11,6 +11,7 @@ FOLDER_PATH = Path(__file__).parent
 @deploy("Network")
 def provision_network() -> None:
     copy_file(FOLDER_PATH / "wired.network", "/etc/systemd/network/wired.network")
+    copy_file(FOLDER_PATH / "wifi.conf", "/etc/modprobe.d/wifi.conf")
 
     server.shell(
         name="Enable the network, the resolution of names and the synchronization of the time",

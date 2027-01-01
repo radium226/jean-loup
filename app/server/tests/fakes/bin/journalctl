@@ -1,0 +1,23 @@
+#!/usr/bin/env python
+"""Shows the same logs each time, so that the ones of this computer are never read."""
+
+import json
+import sys
+
+LINES = [
+    ("controller", 6, "The Wi-Fi hotspot is on: Jean-Loup"),
+    ("camera", 6, "Taking a picture"),
+    ("pisugar", 4, "jean-loup-pisugar.service: Scheduled restart job, restart counter is at 1."),
+]
+FIRST_DATE = 1_767_268_800  # 2026-01-01 at 12:00, UTC
+
+for index, (service_name, priority, message) in enumerate(LINES):
+    unit_name = f"jean-loup-{service_name}.service"
+    if f"--unit={unit_name}" in sys.argv:
+        entry = {
+            "__REALTIME_TIMESTAMP": str((FIRST_DATE + index) * 1_000_000),
+            "_SYSTEMD_UNIT": unit_name,
+            "PRIORITY": str(priority),
+            "MESSAGE": message,
+        }
+        print(json.dumps(entry))

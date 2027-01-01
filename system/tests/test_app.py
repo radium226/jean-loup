@@ -96,6 +96,10 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert isinstance(picture, dict)
     assert machine.run(f"curl --silent http://localhost{picture['url']} | head -c 3 | base64") == "/9j/"
 
+    logs = call_api(machine, "GET", "logs?service=camera")
+    assert isinstance(logs, list)
+    assert {line["service"] for line in logs} == {"camera"}
+
     # Each service only has what it needs
     services = "camera pisugar website"
     users = machine.run(f"for name in {services}; do systemctl show --value -p User jean-loup-$name; done")
@@ -131,6 +135,12 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
     machine = start_machine()
     machine.wait_for_login()
     assert machine.wait_for_end_of_boot() == "running"
+    # The website shows the logs. This machine has no PiSugar, which is a problem
+    logs_url = "http://localhost/api/logs?service=controller"
+    machine.run(f"until curl --silent '{logs_url}' | grep -q 'it stays on'; do sleep 1; done", 60)
+    logs = call_api(machine, "GET", "logs?service=controller")
+    assert isinstance(logs, list)
+    assert any(line["isProblem"] and "The PiSugar doesn't respond" in line["message"] for line in logs)
     add_wifi_cards(machine, "phone")
 
     # The first password comes from the settings partition
@@ -213,7 +223,7 @@ def add_wifi_cards(machine: Machine, *owners: str) -> None:
     """Simulate the Wi-Fi card of the machine, and the ones of other devices, which each have their own network."""
     machine.run("mkdir -p /data/system/pacman/gnupg")
     machine.run("pacman-key --init &>/dev/null && pacman-key --populate archlinuxarm &>/dev/null", 300)
-    machine.run("pacman -Sy --cachedir /data --noconfirm dhcpcd dnsmasq &>/dev/null", 300)
+    machine.run("pacman -Sy --cachedir /data --noconfirm dhcpcd dnsmasq &>/dev/null", 900)
 
     # The simulated cards of Linux 7.4 lose some packets when they encrypt them in the fast path of the kernel. It's not
     # used when the packets can be fragmented, even if they are all smaller than that

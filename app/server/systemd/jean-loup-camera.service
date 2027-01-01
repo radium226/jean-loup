@@ -14,6 +14,8 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ProtectKernelTunables=yes
+# To look for the camera again, see devices.rules
+ReadWritePaths=-/sys/bus/i2c/drivers
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes

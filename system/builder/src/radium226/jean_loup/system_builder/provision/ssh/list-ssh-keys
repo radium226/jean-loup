@@ -1,0 +1,11 @@
+#!/usr/bin/env python
+"""Shows the public keys which can log in: the sshKeys of the settings partition."""
+
+import json
+from pathlib import Path
+
+SETTINGS_FILE_PATH = Path("/settings/settings.json")
+
+if SETTINGS_FILE_PATH.exists():
+    for key in json.loads(SETTINGS_FILE_PATH.read_bytes()).get("sshKeys", []):
+        print(key)

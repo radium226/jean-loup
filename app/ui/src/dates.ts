@@ -4,6 +4,7 @@ const DAY = new Intl.DateTimeFormat('fr', { weekday: 'long', day: 'numeric', mon
 const SHORT_DAY = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' })
 const MONTH = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric' })
 const TIME = new Intl.DateTimeFormat('fr', { hour: '2-digit', minute: '2-digit' })
+const PRECISE_TIME = new Intl.DateTimeFormat('fr', { dateStyle: 'short', timeStyle: 'medium' })
 const NEAR_DAY = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
@@ -11,6 +12,7 @@ const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
 export const formatShortDay = (date: string) => SHORT_DAY.format(new Date(date))
 export const formatMonth = (date: string) => MONTH.format(new Date(date))
 export const formatTime = (date: string) => TIME.format(new Date(date))
+export const formatPreciseTime = (date: string) => PRECISE_TIME.format(new Date(date))
 
 // Like "demain à 12:00", or "mardi 29 décembre à 12:00" when it's further
 export function formatDayAndTime(date: string): string {

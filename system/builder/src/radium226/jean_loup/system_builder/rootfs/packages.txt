@@ -2,6 +2,8 @@ arch-install-scripts
 archlinuxarm-keyring
 base
 efibootguard
+openssh
 python
 rpicam-apps
 u-boot
+wireless-regdb

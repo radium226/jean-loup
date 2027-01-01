@@ -7,7 +7,7 @@ from radium226.jean_loup.system_builder.shell import capture, run
 
 
 def create_fat(file_path: Path, label: str, files: Mapping[str, Path]) -> None:
-    """Create a FAT32 filesystem. The keys are the paths of the files inside."""
+    """Create a FAT32 filesystem. The keys are the paths inside of the files, or of the folders."""
     capture("mkfs.fat", "-F", "32", "-n", label, file_path)
 
     # From the root to the deepest ones
@@ -16,7 +16,7 @@ def create_fat(file_path: Path, label: str, files: Mapping[str, Path]) -> None:
         run("mmd", "-i", file_path, f"::/{folder_path}")
 
     for path, source_file_path in files.items():
-        run("mcopy", "-i", file_path, source_file_path, f"::/{path}")
+        run("mcopy", "-s", "-i", file_path, source_file_path, f"::/{path}")
 
 
 def create_ext4(file_path: Path, label: str, content_folder_path: Path, *options: str) -> None:

@@ -50,5 +50,7 @@ def _move_boot_files(machine_type: MachineType, rootfs_folder_path: Path, build_
     shutil.copy(boot_folder_path / "initramfs-linux.img", build_folder.initramfs_file_path)
     if machine_type.device_tree_file_name is not None:
         shutil.copy(boot_folder_path / machine_type.device_tree_file_name, build_folder.boot_folder_path)
-        shutil.copytree(boot_folder_path / "overlays", build_folder.boot_folder_path / "overlays")
+        shutil.copytree(boot_folder_path / "overlays", build_folder.overlays_folder_path)
+    for name in machine_type.firmware_file_names:
+        shutil.copy(boot_folder_path / name, build_folder.boot_folder_path)
     run("find", boot_folder_path, "-mindepth", "1", "-delete")

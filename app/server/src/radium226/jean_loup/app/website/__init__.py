@@ -1,1 +1,1 @@
-"""The website: its API, which only calls the controller, and its interface, which is built from the ui folder."""
+"""The website: its API, which calls the controller and reads the logs, and its interface, built from the ui folder."""

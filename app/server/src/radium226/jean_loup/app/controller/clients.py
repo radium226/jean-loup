@@ -27,6 +27,10 @@ class ServiceFailedError(Exception):
 class Camera:
     TIMEOUT = 90  # A bit more than the one of the service itself
 
+    def is_connected(self) -> bool:
+        with _call("Camera", self.TIMEOUT) as camera:
+            return camera.GetStatus()["isConnected"]
+
     def take_picture(self) -> bytes:
         with _call("Camera", self.TIMEOUT) as camera:
             return Path(camera.TakePicture()["path"]).read_bytes()

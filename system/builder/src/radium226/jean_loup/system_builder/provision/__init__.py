@@ -14,6 +14,7 @@ from .initramfs import generate_initramfs
 from .login import provision_login
 from .network import provision_network
 from .packages import provision_packages
+from .ssh import provision_ssh
 from .upgrade import provision_upgrade
 from .watchdog import provision_watchdog
 
@@ -26,7 +27,8 @@ def provision_system() -> None:
     provision_watchdog(machine_type)
     provision_data()
     provision_network()
-    provision_login()
+    provision_login(machine_type)
+    provision_ssh()
     provision_upgrade(machine_type)
     # Always the last one, because the initramfs contains files of the other topics
     generate_initramfs(machine_type)

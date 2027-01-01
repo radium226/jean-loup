@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock } from 'lucide-react'
 
 import { client } from '../client'
+import CameraStatusBadge from '../components/CameraStatusBadge'
 import EmptyPage from '../components/EmptyPage'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
@@ -19,6 +20,7 @@ export default function CameraPage() {
   const picture = takePicture.data ?? pictures.data?.at(-1)
   return (
     <div className="space-y-5">
+      <CameraStatusBadge />
       {picture && (
         <figure className="relative mx-auto w-fit overflow-hidden rounded-3xl bg-sunken">
           <img

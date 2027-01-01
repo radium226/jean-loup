@@ -1,6 +1,9 @@
 # Takes pictures with the camera of the machine
 interface radium226.JeanLoup.Camera
 
+# When the camera isn't connected, this also looks for it again
+method GetStatus() -> (isConnected: bool)
+
 # Take a picture. Its file is replaced by the next one
 method TakePicture() -> (path: string)
 

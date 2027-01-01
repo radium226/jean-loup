@@ -251,6 +251,9 @@ class Controller:
         logger.info("A picture has been taken: %s", picture.id)
         return picture
 
+    def is_camera_connected(self) -> bool:
+        return self.services.camera.is_connected()
+
     def generate_video(self) -> Path:
         with self.video_lock:
             pictures = [picture for picture in self.pictures.list_all() if picture.intent is Intent.TIME_LAPSE]

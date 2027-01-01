@@ -1,4 +1,4 @@
-"""The API of the website. The names are the ones of the varlink interface of the controller."""
+"""The API of the website. Except for the logs, the names are the ones of the varlink interface of the controller."""
 
 import json
 from http import HTTPStatus
@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from radium226.jean_loup.app.website.controller import ControllerError, call_controller
+from radium226.jean_loup.app.website.logs import SERVICE_NAMES, LogsError, read_logs
 
 VIDEO_TIMEOUT = 60 * 60  # In seconds
 
@@ -35,6 +36,10 @@ class ApiResponse(JSONResponse):
 
 async def get_status(_: Request) -> ApiResponse:
     return ApiResponse(await call_controller("GetStatus"))
+
+
+async def get_camera_status(_: Request) -> ApiResponse:
+    return ApiResponse(await call_controller("GetCameraStatus"))
 
 
 async def list_pictures(_: Request) -> ApiResponse:
@@ -92,6 +97,17 @@ async def set_wifi_client(request: Request) -> ApiResponse:
     return ApiResponse(reply["wifiClient"])
 
 
+async def get_logs(request: Request) -> ApiResponse:
+    """Return the logs of one service, or of all of them."""
+    service_name = request.query_params.get("service")
+    if service_name is not None and service_name not in SERVICE_NAMES:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, f"The service has to be one of: {', '.join(SERVICE_NAMES)}")
+    try:
+        return ApiResponse(await read_logs([service_name] if service_name else SERVICE_NAMES))
+    except LogsError as error:
+        return ApiResponse({"error": "LogsFailed", "reason": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+
 async def power_off(request: Request) -> ApiResponse:
     await _read_content(request)
     return ApiResponse(await call_controller("PowerOff"))
@@ -107,6 +123,7 @@ async def reply_with_error(_: Request, error: Exception) -> ApiResponse:
 
 ROUTES = [
     Route("/status", get_status, methods=["GET"]),
+    Route("/camera", get_camera_status, methods=["GET"]),
     Route("/pictures", list_pictures, methods=["GET"]),
     Route("/pictures", take_picture, methods=["POST"]),
     Route("/video", generate_video, methods=["POST"]),
@@ -117,6 +134,7 @@ ROUTES = [
     Route("/wifi-hotspot/devices", list_wifi_hotspot_devices, methods=["GET"]),
     Route("/wifi-client", get_wifi_client, methods=["GET"]),
     Route("/wifi-client", set_wifi_client, methods=["PUT"]),
+    Route("/logs", get_logs, methods=["GET"]),
     Route("/power-off", power_off, methods=["POST"]),
 ]
 

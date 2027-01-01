@@ -52,6 +52,9 @@ method GenerateVideo() -> (path: string)
 # The battery is unknown when the PiSugar doesn't respond
 method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: int, wifiClient: WifiClientStatus)
 
+# Not in the other status, because it's asked more often. When the camera isn't connected, this also looks for it again
+method GetCameraStatus() -> (isConnected: bool)
+
 method PowerOff() -> ()
 
 error CameraFailed(reason: string)

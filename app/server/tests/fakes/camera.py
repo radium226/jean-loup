@@ -1,4 +1,7 @@
-"""Draws the picture of a plant which grows. It fails when there is a file named broken."""
+"""Draws the picture of a plant which grows.
+
+It fails when there is a file named broken, and there is no camera when there is one named unplugged.
+"""
 
 import sys
 from datetime import UTC, datetime
@@ -15,6 +18,9 @@ class FakeCameraService:
     def __init__(self, folder_path: Path) -> None:
         self.folder_path = folder_path
         self.count = 0
+
+    def GetStatus(self) -> dict[str, bool]:
+        return {"isConnected": not (self.folder_path / "unplugged").exists()}
 
     def TakePicture(self) -> dict[str, str]:
         if (self.folder_path / "broken").exists():

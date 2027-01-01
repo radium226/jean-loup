@@ -36,6 +36,14 @@ def status() -> None:
 
 
 @cli.command()
+def camera_status() -> None:
+    """Show whether the camera is connected."""
+    with _controller() as controller:
+        is_connected = controller.GetCameraStatus()["isConnected"]
+    echo("Connected" if is_connected else "Not connected")
+
+
+@cli.command()
 def take_picture() -> None:
     """Take a picture now, and show the path of its file."""
     with _controller() as controller:

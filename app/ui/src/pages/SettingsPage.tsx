@@ -7,6 +7,7 @@ import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
 import { Field, Input, Switch } from '../components/Fields'
+import LogsCard from '../components/LogsCard'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
 import { formatDayAndTime, fromLocalInput, toLocalInput } from '../dates'
@@ -30,6 +31,7 @@ export default function SettingsPage() {
           <WifiClientCard wifiClient={wifiClient.data} isWifiHotspotEnabled={wifiHotspot.data.enabled} />
         </>
       )}
+      <LogsCard />
       <PowerOff />
     </div>
   )

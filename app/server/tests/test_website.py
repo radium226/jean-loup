@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import socket
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -15,9 +16,11 @@ from starlette.testclient import TestClient
 from radium226.jean_loup.app.command import cli
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.systemd import notify_ready
+from radium226.jean_loup.app.website.logs import parse_line
 from radium226.jean_loup.app.website.server import create_app, open_port
 
 JSON = {"Content-Type": "application/json"}
+FAKE_PROGRAMS_FOLDER_PATH = Path(__file__).parent / "fakes/bin"
 
 
 class Website:
@@ -56,6 +59,7 @@ def website(tmp_path: Path, start_service: StartService) -> Website:
         JEAN_LOUP_DATA_FOLDER=tmp_path,
         JEAN_LOUP_WEBSITE_HOSTS="127.0.0.1 127.0.0.2",
         JEAN_LOUP_WEBSITE_PORT=str(port),
+        PATH=f"{FAKE_PROGRAMS_FOLDER_PATH}:{os.environ['PATH']}",
     )
     website = Website(port)
     wait_until(website.is_ready)
@@ -80,6 +84,12 @@ def test_pictures(website: Website) -> None:
         status, content = website.request("GET", picture[name])
         assert status == HTTPStatus.OK
         assert content.startswith(b"\xff\xd8")  # JPEG
+
+
+def test_camera_status(website: Website, tmp_path: Path) -> None:
+    assert website.call("GET", "camera") == {"isConnected": True}
+    (tmp_path / "unplugged").touch()
+    assert website.call("GET", "camera") == {"isConnected": False}
 
 
 def test_a_browser_can_read_a_part_of_a_file(website: Website) -> None:
@@ -116,6 +126,34 @@ def test_settings(website: Website) -> None:
     assert website.call("GET", "wifi-client") == expected
     status, body = website.request("PUT", "/api/wifi-hotspot", wifi_hotspot | {"password": "short"})
     assert (status, json.loads(body)["error"]) == (HTTPStatus.BAD_REQUEST, "InvalidPassword")
+
+
+def test_logs(website: Website) -> None:
+    logs = website.call("GET", "logs")
+    assert isinstance(logs, list)
+    assert [line["service"] for line in logs] == ["controller", "camera", "pisugar"]
+    assert website.call("GET", "logs?service=camera") == [
+        {
+            "writtenAt": "2026-01-01T12:00:01Z",
+            "service": "camera",
+            "message": "Taking a picture",
+            "isProblem": False,
+        }
+    ]
+    # Only the ones of the application
+    assert website.request("GET", "/api/logs?service=sshd")[0] == HTTPStatus.BAD_REQUEST
+
+
+def test_what_systemd_says_about_a_service_is_in_its_logs() -> None:
+    entry = {
+        "__REALTIME_TIMESTAMP": "1767268800000000",
+        "_SYSTEMD_UNIT": "init.scope",
+        "UNIT": "jean-loup-wifi-hotspot.service",
+        "PRIORITY": "3",
+        "MESSAGE": [*"Échec".encode()],
+    }
+    line = parse_line(json.dumps(entry).encode())
+    assert (line["service"], line["message"], line["isProblem"]) == ("wifi-hotspot", "Échec", True)
 
 
 def test_there_is_no_video_without_any_picture(website: Website) -> None:
@@ -168,6 +206,7 @@ def test_the_command(website: Website) -> None:
         assert result.exit_code == 0, result.output
         return result.output
 
+    assert run("camera-status").strip() == "Connected"
     path = run("take-picture").strip()
     assert run("list-pictures").strip() == path
     assert "every 90 minutes" in run("start-time-lapse", "--interval", "90")

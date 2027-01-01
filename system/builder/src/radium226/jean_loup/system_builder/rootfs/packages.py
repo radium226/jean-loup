@@ -25,4 +25,5 @@ def install_packages(
         log("Installing the packages...")
         create_root_folders(rootfs_folder_path)
         pacman = Pacman(build_folder.pacman_folder_path, download_cache, repository, NO_EXTRACT_OPTION)
-        pacman.install(rootfs_folder_path, [*PACKAGE_NAMES, machine_type.kernel_package_name, *app_dependency_names])
+        machine_package_names = [machine_type.kernel_package_name, *machine_type.other_package_names]
+        pacman.install(rootfs_folder_path, [*PACKAGE_NAMES, *machine_package_names, *app_dependency_names])

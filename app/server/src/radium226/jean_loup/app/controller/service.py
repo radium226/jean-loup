@@ -80,6 +80,10 @@ class ControllerService:
             "wifiClient": {"state": status.wifi_client.state, "address": status.wifi_client.address},
         }
 
+    def GetCameraStatus(self) -> Reply:
+        with _errors_of_interface("CameraFailed"):
+            return {"isConnected": self.controller.is_camera_connected()}
+
     def PowerOff(self) -> Reply:
         with _errors_of_interface("PowerOffFailed"):
             self.controller.power_off()

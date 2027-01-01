@@ -109,9 +109,13 @@ class BuildFolder:
     def initramfs_file_path(self) -> Path:
         return self.boot_folder_path / "initramfs.img"
 
+    @property
+    def overlays_folder_path(self) -> Path:
+        """What can change the device tree."""
+        return self.boot_folder_path / "overlays"
+
     def overlay_file_path(self, name: str) -> Path:
-        """Changes the device tree."""
-        return self.boot_folder_path / "overlays" / f"{name}.dtbo"
+        return self.overlays_folder_path / f"{name}.dtbo"
 
     # Image
 

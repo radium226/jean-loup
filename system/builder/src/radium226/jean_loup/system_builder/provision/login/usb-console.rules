@@ -1,0 +1,2 @@
+# The console on the USB port only exists when the port is a device, and not when a keyboard is plugged
+SUBSYSTEM=="tty", KERNEL=="ttyGS0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="serial-getty@ttyGS0.service"

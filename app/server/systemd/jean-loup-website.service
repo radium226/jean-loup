@@ -12,7 +12,8 @@ ExecStart=/usr/lib/jean-loup/website
 Restart=on-failure
 RestartSec=5
 User=jean-loup-website
-SupplementaryGroups=jean-loup
+# To call the controller, and to read the logs
+SupplementaryGroups=jean-loup systemd-journal
 # The port 80
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE

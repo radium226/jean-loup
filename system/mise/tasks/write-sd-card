@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Write the image of the Raspberry Pi on an SD card, like /dev/sdb"
+
+exec uv run --locked --project "./builder" jean-loup-system-builder write-sd-card "${@}"

@@ -20,7 +20,7 @@ There are two projects:
 
 ## Organization
 
-Five services, which only talk to each other through [varlink](https://varlink.org/), and two programs which only call the controller:
+Five services, which only talk to each other through [varlink](https://varlink.org/), and two programs which call the controller:
 
 ```
 website ─┐                 ┌─> camera
@@ -37,7 +37,7 @@ command ─┘                 ├─> wifi-hotspot
 | [`wifi_hotspot`](./server/src/radium226/jean_loup/app/wifi_hotspot/) | `jean-loup-wifi-hotspot` | Creates a Wi-Fi network with `hostapd` | Its own user, which can only change the network |
 | [`wifi_client`](./server/src/radium226/jean_loup/app/wifi_client/) | `jean-loup-wifi-client` | Joins a Wi-Fi network with `wpa_supplicant` | Its own user, which can only change the network |
 | [`controller`](./server/src/radium226/jean_loup/app/controller/) | `jean-loup-controller` | The only one which decides: schedule, pictures, settings, power off | `root`, but it can only write in `/data/app` and set the clock |
-| [`website`](./server/src/radium226/jean_loup/app/website/) | `jean-loup-website` | The API, and the files of the [`ui`](./ui/) | Its own user, which can call the controller and read the pictures |
+| [`website`](./server/src/radium226/jean_loup/app/website/) | `jean-loup-website` | The API, and the files of the [`ui`](./ui/) | Its own user, which can call the controller, and read the pictures and the logs |
 | [`command`](./server/src/radium226/jean_loup/app/command/) | `jean-loup` | The same actions from a terminal | The ones of the user, who has to be in the `jean-loup` group |
 
 [`common`](./server/src/radium226/jean_loup/app/common/) is what they share, and [`systemd`](./server/systemd/) contains their units.
@@ -45,6 +45,8 @@ command ─┘                 ├─> wifi-hotspot
 * The programs of the services are in `/usr/lib/jean-loup/`, and explain their options with `--help`. The unit of `wifi-client` is `jean-loup-wifi-client`. They are all part of `jean-loup.target`, so `systemctl restart jean-loup.target` restarts the whole application
 * Each service listens on `/run/jean-loup/<interface>`. systemd creates these sockets, so the camera, the Wi-Fi hotspot and the Wi-Fi client are only started when they are needed
 * Its interface is in the `.varlink` file of its package. `varlinkctl` can call it: `varlinkctl call /run/jean-loup/radium226.JeanLoup.Camera radium226.JeanLoup.Camera.TakePicture '{}'`
+* The settings page shows the last lines of their logs. The website reads them itself with `journalctl`, so they are also there when the controller has failed. On the machine: `journalctl --unit='jean-loup-*'`
+* The photo page shows whether the camera is connected, and asks again every second. The service knows it immediately, because Linux only gives a driver to the sensor when it answers. Linux only looks for the camera (a Camera Module 2) when it starts, so the service also tells its driver to try again: every 2 seconds while the photo page is open, and before each picture. But it's safer to power off the machine first, because a ribbon cable isn't made to be plugged while it's on. A camera which is unplugged is only noticed when a picture fails
 * When a device is missing, the methods return an error but the service doesn't fail, because a service which has failed cancels an [upgrade](../system/README.md)
 
 ## What it does
@@ -95,7 +97,7 @@ The first settings come from the [settings partition](../system/README.md#settin
 
 ## Tests
 
-The tests start the real services, on their real sockets. The devices are replaced by the programs of [`tests/fakes`](./server/tests/fakes/), which have the same varlink interfaces and are also the ones of `mise run start`. They never call the systemd of this computer.
+The tests start the real services, on their real sockets. The devices are replaced by the programs of [`tests/fakes`](./server/tests/fakes/), which have the same varlink interfaces and are also the ones of `mise run start`. They never call the systemd of this computer, and never read its logs.
 
 What needs a real system (users, Wi-Fi, I2C, power off) is tested in QEMU: see [`system`](../system/README.md#tests).
 

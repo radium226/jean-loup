@@ -1,11 +1,12 @@
+import os
 from pathlib import Path
 
 import pytest
 
 from radium226.jean_loup.system_builder.image.build import IMAGE_SIZE
-from radium226.jean_loup.system_builder.image.partitions import create_partitions
+from radium226.jean_loup.system_builder.image.partitions import SECTOR_SIZE, add_mbr, create_partitions, read_partitions
 from radium226.jean_loup.system_builder.image.settings import check_settings
-from radium226.jean_loup.system_builder.shell import BuildError
+from radium226.jean_loup.system_builder.shell import BuildError, capture
 from radium226.jean_loup.system_builder.slots import SLOTS
 
 
@@ -27,6 +28,19 @@ def test_the_data_partition_is_the_last_one_because_it_is_expanded(tmp_path: Pat
     with image_file_path.open("wb") as image_file:
         image_file.truncate(IMAGE_SIZE)
     assert create_partitions(image_file_path)[-1].name == "data"
+
+
+def test_the_raspberry_pi_finds_the_first_partition_without_knowing_gpt(tmp_path: Path) -> None:
+    image_file_path = tmp_path / "system.img"
+    with image_file_path.open("wb") as image_file:
+        image_file.truncate(IMAGE_SIZE)
+    partitions = create_partitions(image_file_path)
+    add_mbr(image_file_path, partitions[0])
+
+    # The other programs still use GPT
+    assert read_partitions(image_file_path) == partitions
+    os.truncate(image_file_path, SECTOR_SIZE)
+    assert "start=        2048, size=      131072, type=c" in capture("sfdisk", "--dump", image_file_path)
 
 
 @pytest.mark.parametrize("content", ["{", None])

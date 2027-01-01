@@ -19,6 +19,10 @@ export interface Status {
   wifiClient: WifiClientStatus
 }
 
+export interface CameraStatus {
+  isConnected: boolean
+}
+
 export interface Picture {
   id: string
   takenAt: string
@@ -47,6 +51,16 @@ export interface NetworkChange {
   password?: string
 }
 
+export type ServiceName = 'camera' | 'controller' | 'pisugar' | 'website' | 'wifi-client' | 'wifi-hotspot'
+
+export interface LogLine {
+  writtenAt: string
+  service: ServiceName
+  message: string
+  // A warning or an error
+  isProblem: boolean
+}
+
 const MESSAGES: Record<string, string> = {
   CameraFailed: "L'appareil photo ne répond pas.",
   DiskFull: 'La carte SD est pleine : aucune photo ne peut être prise.',
@@ -55,6 +69,7 @@ const MESSAGES: Record<string, string> = {
   InvalidTimeLapse: "L'intervalle doit être compris entre 1 minute et 1 an.",
   InvalidName: 'Le nom du réseau doit contenir entre 1 et 32 caractères.',
   InvalidPassword: 'Le mot de passe doit contenir entre 8 et 63 caractères, sans accent.',
+  LogsFailed: 'Les journaux ne peuvent pas être lus.',
   PowerOffFailed: "Jean-Loup n'a pas pu s'éteindre.",
   NotRunning: 'Jean-Loup est en train de démarrer. Réessayez dans un instant.',
 }
@@ -79,6 +94,7 @@ async function call<T>(method: string, path: string, content?: object): Promise<
 
 export const client = {
   getStatus: () => call<Status>('GET', 'status'),
+  getCameraStatus: () => call<CameraStatus>('GET', 'camera'),
   listPictures: () => call<Picture[]>('GET', 'pictures'),
   takePicture: () => call<Picture>('POST', 'pictures'),
   generateVideo: () => call<{ url: string }>('POST', 'video'),
@@ -90,5 +106,7 @@ export const client = {
   listWifiHotspotDevices: () => call<Device[]>('GET', 'wifi-hotspot/devices'),
   getWifiClient: () => call<Network>('GET', 'wifi-client'),
   setWifiClient: (wifiClient: NetworkChange) => call<Network>('PUT', 'wifi-client', wifiClient),
+  // Without any service, the ones of all of them
+  getLogs: (service?: ServiceName) => call<LogLine[]>('GET', service ? `logs?service=${service}` : 'logs'),
   powerOff: () => call<object>('POST', 'power-off'),
 }

@@ -12,6 +12,7 @@ from .build_package import build_package, build_package_chroot
 from .clean import clean
 from .prepare_rootfs import prepare_rootfs
 from .start import start
+from .write_sd_card import write_sd_card
 from .write_settings import write_settings
 
 
@@ -26,7 +27,7 @@ from .write_settings import write_settings
 )
 @pass_context
 def cli(context: Context, build_folder_path: Path) -> None:
-    """Build the system of Jean-Loup, and start it in QEMU."""
+    """Build the system of Jean-Loup, start it in QEMU, and write it on an SD card."""
     context.obj = BuildFolder(build_folder_path)
 
 
@@ -36,4 +37,5 @@ cli.add_command(build_package_chroot)
 cli.add_command(clean)
 cli.add_command(prepare_rootfs)
 cli.add_command(start)
+cli.add_command(write_sd_card)
 cli.add_command(write_settings)

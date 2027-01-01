@@ -54,7 +54,11 @@ def create_app(data_folder_path: Path) -> Starlette:
 
 
 def serve(hosts: Sequence[str], port: int, data_folder_path: Path) -> None:
-    config = uvicorn.Config(create_app(data_folder_path), timeout_graceful_shutdown=STOP_TIMEOUT)
+    config = uvicorn.Config(
+        create_app(data_folder_path),
+        timeout_graceful_shutdown=STOP_TIMEOUT,
+        access_log=False,  # The pages ask for the status and the logs all the time, which would hide the other lines
+    )
     uvicorn.Server(config).run(sockets=[open_port(host, port) for host in hosts])
 
 

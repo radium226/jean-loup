@@ -4,7 +4,8 @@ from pathlib import Path
 
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.image.filesystems import create_ext4, create_fat
-from radium226.jean_loup.system_builder.image.partitions import copy_partition, create_partitions
+from radium226.jean_loup.system_builder.image.firmware import firmware_files
+from radium226.jean_loup.system_builder.image.partitions import add_mbr, copy_partition, create_partitions
 from radium226.jean_loup.system_builder.image.settings import (
     SETTINGS_FILE_NAME,
     SETTINGS_PARTITION_NAME,
@@ -50,12 +51,14 @@ def build_image(machine_type: MachineType, build_folder: BuildFolder, settings_f
         part_file_path = build_folder.image_file_path.with_suffix(".img.part")
         _create_sparse_file(part_file_path, IMAGE_SIZE)
         partitions = create_partitions(part_file_path)
+        if machine_type.firmware_file_names:
+            add_mbr(part_file_path, partitions[0])
         for partition in partitions:
             _create_sparse_file(partitions_folder_path / partition.name, partition.size)
 
         shutil.copy(rootfs_folder_path / machine_type.u_boot_path, build_folder.u_boot_file_path)
         write_device_tree(machine_type, build_folder)
-        _fill_efi_partition(build_folder, rootfs_folder_path)
+        _fill_efi_partition(machine_type, build_folder, rootfs_folder_path)
         for slot in SLOTS:
             _fill_boot_partition(machine_type, build_folder, slot, rootfs_folder_path)
             _fill_system_partition(build_folder, slot, rootfs_folder_path)
@@ -75,12 +78,15 @@ def _create_sparse_file(file_path: Path, size: int) -> None:
     os.truncate(file_path, size)
 
 
-def _fill_efi_partition(build_folder: BuildFolder, rootfs_folder_path: Path) -> None:
-    """Contains EFI Boot Guard, where U-Boot looks for it."""
+def _fill_efi_partition(machine_type: MachineType, build_folder: BuildFolder, rootfs_folder_path: Path) -> None:
+    """Contains EFI Boot Guard, where U-Boot looks for it, and U-Boot itself when a firmware starts it."""
     create_fat(
         build_folder.partitions_folder_path / "efi",
         label="EFI",
-        files={"EFI/BOOT/BOOTAA64.EFI": rootfs_folder_path / EFIBOOTGUARD_PATH},
+        files={
+            "EFI/BOOT/BOOTAA64.EFI": rootfs_folder_path / EFIBOOTGUARD_PATH,
+            **firmware_files(machine_type, build_folder),
+        },
     )
 
 

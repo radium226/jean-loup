@@ -2,3 +2,5 @@
 SUBSYSTEM=="i2c-dev", GROUP="jean-loup-pisugar", MODE="0660"
 # Where rpicam-still takes the memory of the pictures
 SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"
+# The camera can be plugged while the machine is on: its service tells the driver to look for it again
+ACTION=="add", SUBSYSTEM=="drivers", KERNEL=="imx219", RUN+="/usr/bin/chgrp jean-loup-camera /sys%p/bind", RUN+="/usr/bin/chmod 220 /sys%p/bind"

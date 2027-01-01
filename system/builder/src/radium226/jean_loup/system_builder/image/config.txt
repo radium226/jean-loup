@@ -1,0 +1,25 @@
+# Read by the firmware of the Raspberry Pi, which then starts U-Boot.
+# Both slots use it, and the upgrades don't change it: a mistake here can prevent the machine from starting.
+# See https://www.raspberrypi.com/documentation/computers/config_txt.html
+
+arm_64bit=1
+kernel=u-boot.bin
+
+# The PiSugar
+dtparam=i2c_arm=on
+
+# The camera (Camera Module 2). The firmware could detect it, but only when the machine starts: this way, it can also be
+# plugged later
+camera_auto_detect=0
+dtoverlay=imx219
+
+# The screen
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+
+# The console on the USB port. With otg, a keyboard also works there, with an adapter.
+dtoverlay=dwc2,dr_mode=otg
+
+# The console on the pins (ttyAMA0), which is used by Bluetooth otherwise
+dtoverlay=disable-bt
+enable_uart=1

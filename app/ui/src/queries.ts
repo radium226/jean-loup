@@ -2,7 +2,7 @@
 
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 
-import { client } from './client'
+import { client, type ServiceName } from './client'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,12 +17,20 @@ export const statusQuery = queryOptions({
   queryFn: client.getStatus,
   refetchInterval: 30_000,
 })
+export const cameraStatusQuery = queryOptions({
+  queryKey: ['camera'],
+  queryFn: client.getCameraStatus,
+  refetchInterval: 1_000,
+})
 export const picturesQuery = queryOptions({ queryKey: ['pictures'], queryFn: client.listPictures })
 export const wifiHotspotDevicesQuery = queryOptions({
   queryKey: ['wifi-hotspot', 'devices'],
   queryFn: client.listWifiHotspotDevices,
   refetchInterval: 5_000,
 })
+
+export const logsQuery = (service?: ServiceName) =>
+  queryOptions({ queryKey: ['logs', service], queryFn: () => client.getLogs(service), refetchInterval: 5_000 })
 
 // The forms start with these values, so they must never be old ones: nothing is kept once the page is closed
 export const timeLapseQuery = queryOptions({ queryKey: ['time-lapse'], queryFn: client.getTimeLapse, gcTime: 0 })
