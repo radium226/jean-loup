@@ -12,13 +12,16 @@ from radium226.jean_loup.system_builder.shell import BuildError, run
 
 def test_the_machine_reads_the_settings_written_in_its_image(tmp_path: Path, start_machine: StartMachine) -> None:
     # Another image, because the other tests use the one of the build
-    build_folder = BuildFolder(tmp_path)
-    run("cp", "--sparse=always", BUILD_FOLDER.image_file_path, build_folder.image_file_path)
+    build_folder = BuildFolder(tmp_path / "build")
+    build_folder.path.mkdir()
+    for file_path in BUILD_FOLDER.path.iterdir():
+        if file_path.is_file() and file_path != BUILD_FOLDER.disk_file_path:
+            run("cp", "--sparse=always", file_path, build_folder.path)
     settings_file_path = tmp_path / "settings.json"
 
     settings_file_path.write_text('{"name": "first"}')
     write_settings(build_folder, settings_file_path)
-    machine = start_machine(build_folder.image_file_path)
+    machine = start_machine(build_folder=build_folder)
     machine.wait_for_login()
     assert json.loads(machine.run("cat /settings/settings.json")) == {"name": "first"}
     machine.run("! touch /settings/settings.json")

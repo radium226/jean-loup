@@ -2,7 +2,6 @@ arch-install-scripts
 archlinuxarm-keyring
 base
 efibootguard
-linux-aarch64
 python
 rpicam-apps
 u-boot

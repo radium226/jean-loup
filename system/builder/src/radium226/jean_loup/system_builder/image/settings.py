@@ -5,8 +5,8 @@ from pathlib import Path
 
 from radium226.jean_loup.system_builder.build_folder import BuildFolder, Step
 from radium226.jean_loup.system_builder.image.partitions import read_partitions
-from radium226.jean_loup.system_builder.locks import exclusive_lock
-from radium226.jean_loup.system_builder.shell import BuildError, capture, log, run
+from radium226.jean_loup.system_builder.locks import exclusive_lock, is_locked
+from radium226.jean_loup.system_builder.shell import BuildError, log, run
 
 SETTINGS_PARTITION_NAME = "settings"
 SETTINGS_FILE_NAME = "settings.json"
@@ -23,7 +23,8 @@ def write_settings(build_folder: BuildFolder, settings_file_path: Path) -> None:
     with exclusive_lock(build_folder.lock_file_path(Step.IMAGE)):
         if not image_file_path.exists():
             raise BuildError("The system is not built!")
-        _check_not_running(image_file_path)
+        if is_locked(image_file_path):
+            raise BuildError("The image is used by a machine: stop it first!")
 
         log("Writing the settings...")
         partitions = {partition.name: partition for partition in read_partitions(image_file_path)}
@@ -39,11 +40,3 @@ def check_settings(settings_file_path: Path) -> None:
         json.loads(settings_file_path.read_text())
     except ValueError as error:
         raise BuildError(f"{settings_file_path} is not valid: {error}") from error
-
-
-def _check_not_running(image_file_path: Path) -> None:
-    """QEMU locks the image of its machine, so nobody else can open it to write."""
-    try:
-        capture("qemu-io", "-f", "raw", "-c", "quit", image_file_path)
-    except BuildError as error:
-        raise BuildError("The image is used by a machine: stop it first!") from error

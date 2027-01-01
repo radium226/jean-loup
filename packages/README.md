@@ -5,7 +5,7 @@ The packages which Arch Linux ARM doesn't have, or not in the right version. The
 * [`libcamera-rpi`](./libcamera-rpi/PKGBUILD): the library which drives the camera, with the changes of Raspberry Pi
 * [`rpicam-apps`](./rpicam-apps/PKGBUILD): the programs which take pictures, like `rpicam-still`
 * [`ffmpeg-small`](./ffmpeg-small/PKGBUILD): `ffmpeg`, which can only make the video of the time-lapse. The one of Arch Linux ARM needs about 140 other packages, so 500 MB more in each slot
-* [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU. It starts the watchdog
+* [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU, and the one that the firmware starts on the Raspberry Pi. It starts the watchdog. Each [machine](../system/README.md#machines) has its own one
 * [`efibootguard`](./efibootguard/PKGBUILD): the bootloader which chooses the slot, and its tools (`bg_setenv` and `bg_printenv`)
 * [`jean-loup`](./jean-loup/PKGBUILD): the application, whose code is in [`app`](../app/). `mise //app:build` creates the archive that its `PKGBUILD` uses
 
@@ -70,7 +70,9 @@ The tests take a picture with `rpicam-still`, and QEMU has no camera, so they us
 * In `rpicam-apps`: don't expect that every camera has raw modes and a crop area. They are only more checks
 * In `libcamera-rpi`: accept pictures whose planes are not separated, like the other cameras. It's only in the code of the virtual camera
 
-When a patch can't be applied anymore after an upgrade, adapt it, or remove it if the new version works without it. If it becomes too big, remove both patches and `test_picture_of_a_virtual_camera`: only this test needs them.
+`u-boot` has another one, `sd-card-watchdog.patch`: without it, the watchdog resets the Raspberry Pi of QEMU while its kernel is read.
+
+When a patch can't be applied anymore after an upgrade, adapt it, or remove it if the new version works without it. If it becomes too big, remove both `virtual-camera.patch` files and `test_picture_of_a_virtual_camera`: only this test needs them.
 
 ## Add a package
 

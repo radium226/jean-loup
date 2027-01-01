@@ -5,19 +5,21 @@ from pathlib import Path
 from pyinfra.api.deploy import deploy
 from pyinfra.operations import files, server
 
-from radium226.jean_loup.system_builder.provision.operations import copy_file
+from radium226.jean_loup.system_builder.machine_types import MachineType
+from radium226.jean_loup.system_builder.provision.operations import copy_file, write_file
 
 FOLDER_PATH = Path(__file__).parent
 
 
 @deploy("Upgrade")
-def provision_upgrade() -> None:
-    _install_upgrade()
+def provision_upgrade(machine_type: MachineType) -> None:
+    _install_upgrade(machine_type)
     _install_confirmation()
 
 
-def _install_upgrade() -> None:
+def _install_upgrade(machine_type: MachineType) -> None:
     copy_file(FOLDER_PATH / "bin/upgrade-system", "/usr/local/bin/upgrade-system", mode="755")
+    write_file(f"KERNEL_FILE_NAME={machine_type.kernel_file_name}\n", "/etc/upgrade-system.conf")
     # Each machine generates its own keyring, because it contains a private key
     files.link(
         name="Keep the keyring of pacman in /data",

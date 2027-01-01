@@ -8,6 +8,11 @@ declare WORK_FOLDER_PATH="/run/upgrade-system"
 declare PACMAN_FOLDER_PATH="/data/system/pacman"
 declare INHIBITOR_TIMEOUT=300 # In seconds
 
+# Its name in /boot depends on the package of the kernel, but it's always Image on the boot partitions
+declare KERNEL_FILE_NAME
+# shellcheck source=/dev/null
+source "/etc/upgrade-system.conf"
+
 main()
 {
     (( EUID == 0 )) || die "It has to be run as root! "
@@ -132,7 +137,7 @@ upgrade_packages()
     # The packages may not contain a new kernel, so it starts with the current one
     declare boot_folder_path
     mount_boot "${slot}" "ro"
-    cp "${boot_folder_path}/Image" "${root_folder_path}/boot/Image"
+    cp "${boot_folder_path}/Image" "${root_folder_path}/boot/${KERNEL_FILE_NAME}"
     cp "${boot_folder_path}/initramfs.img" "${root_folder_path}/boot/initramfs-linux.img"
     umount "${boot_folder_path}"
 
@@ -174,7 +179,7 @@ copy_kernel()
     log "Copying the kernel... "
     declare boot_folder_path
     mount_boot "${other_slot}" "rw"
-    cp "${root_folder_path}/boot/Image" "${boot_folder_path}/Image"
+    cp "${root_folder_path}/boot/${KERNEL_FILE_NAME}" "${boot_folder_path}/Image"
     cp "${root_folder_path}/boot/initramfs-linux.img" "${boot_folder_path}/initramfs.img"
     umount "${boot_folder_path}"
     find "${root_folder_path}/boot" -mindepth 1 -delete

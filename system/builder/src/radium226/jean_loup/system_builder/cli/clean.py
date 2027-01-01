@@ -13,7 +13,9 @@ def clean(build_folder: BuildFolder) -> None:
     if not build_folder.path.exists():
         return
 
-    if any(is_locked(lock_file_path) for lock_file_path in build_folder.locks_folder_path.glob("*")):
+    # The ones of the packages, and the ones of each type of machine
+    lock_file_paths = [*build_folder.path.glob("locks/*"), *build_folder.path.glob("*/locks/*")]
+    if any(is_locked(lock_file_path) for lock_file_path in lock_file_paths):
         raise BuildError("A build is running!")
 
     # The files of the systems belong to several users

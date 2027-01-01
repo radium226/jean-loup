@@ -1,0 +1,23 @@
+Keep the watchdog happy while the SD card of the Raspberry Pi is read
+
+The kernel is read at once. In QEMU, it takes longer than the 15 seconds of the watchdog, which resets the machine.
+The other drivers of SD cards also call schedule() when they wait.
+
+--- a/drivers/mmc/bcm2835_sdhost.c
++++ b/drivers/mmc/bcm2835_sdhost.c
+@@ -30,6 +30,7 @@
+  *  sdhci.c and sdhci-pci.c by Pierre Ossman
+  */
+ #include <clk.h>
++#include <cyclic.h>
+ #include <dm.h>
+ #include <mmc.h>
+ #include <asm/arch/msg.h>
+@@ -703,6 +704,7 @@
+ 
+ 	/* Wait for completion of busy signal or data transfer */
+ 	while (host->use_busy || host->data) {
++		schedule();
+ 		ret = bcm2835_transmit(host);
+ 		if (ret)
+ 			break;

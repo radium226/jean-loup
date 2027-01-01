@@ -4,8 +4,11 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from conftest import StartMachine
-from machine import Machine
+from machine import MACHINE_TYPE, Machine
+from radium226.jean_loup.system_builder.machine_types import RASPBERRY_PI
 
 HOTSPOT_ADDRESS = "10.42.0.1"
 
@@ -20,6 +23,11 @@ client.sendto(query, ("224.0.0.251", 5353))
 print(socket.inet_ntoa(client.recv(1000)[-4:]))
 """
 
+needs_simulated_pisugar = pytest.mark.skipif(
+    MACHINE_TYPE is RASPBERRY_PI,
+    reason="linux-rpi doesn't have i2c-stub, and the Raspberry Pi has no clock for the alarms without its PiSugar",
+)
+
 
 def call_api(machine: Machine, method: str, path: str, content: object = None) -> object:
     body = "" if method == "GET" else f"--json '{json.dumps(content or {})}'"
@@ -30,6 +38,7 @@ def list_pictures(machine: Machine) -> list[str]:
     return [Path(path).name for path in machine.run("jean-loup list-pictures").splitlines()]
 
 
+@needs_simulated_pisugar
 def test_time_lapse_over_several_days(simulated_image: Path, start_machine: StartMachine) -> None:
     machine = start_machine(simulated_image)
     machine.wait_for_login()
@@ -72,6 +81,7 @@ def test_time_lapse_over_several_days(simulated_image: Path, start_machine: Star
     assert machine.run(f"curl --silent http://localhost{video['url']} | head -c 8 | tail -c 4") == "ftyp"
 
 
+@needs_simulated_pisugar
 def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine) -> None:
     machine = start_machine(simulated_image)
     machine.wait_for_login()

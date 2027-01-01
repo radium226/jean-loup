@@ -6,7 +6,7 @@ import pexpect
 import pytest
 
 from conftest import OUTDATED_PACKAGE_NAMES, StartMachine, allow_reboot, inhibit_reboot, outdate_packages
-from machine import Machine
+from machine import MACHINE_TYPE, Machine
 
 # The states of EFI Boot Guard
 CONFIRMED = 0
@@ -151,7 +151,7 @@ def test_broken_upgrade(
     ("step", "delay"),
     [
         pytest.param("==> Copying the root", 3, id="copy"),
-        pytest.param("upgrading linux-aarch64", 3, id="pacman"),
+        pytest.param(f"upgrading {MACHINE_TYPE.kernel_package_name}", 3, id="pacman"),
         pytest.param("==> Copying the kernel", 0.2, id="kernel"),
     ],
 )

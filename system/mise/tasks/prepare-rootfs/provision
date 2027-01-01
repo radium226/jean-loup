@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #MISE description="Configure the system with pyinfra"
-#MISE depends=["prepare-rootfs:install-packages --cache={{usage.cache}}"]
+#MISE depends=["prepare-rootfs:install-packages --cache={{usage.cache}} --machine={{usage.machine}}"]
 #MISE sources=[
 #MISE   "builder/src/radium226/jean_loup/system_builder/provision/**/*",
 #MISE   "!builder/src/radium226/jean_loup/system_builder/provision/**/__pycache__/**",
 #MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/no_extract.py",
 #MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/provision.py",
 #MISE   "builder/uv.lock",
-#MISE   "build/rootfs/packages.ready",
+#MISE   "build/{{usage.machine}}/rootfs/packages.ready",
 #MISE ]
-#MISE outputs=["build/rootfs/provision.ready"]
+#MISE outputs=["build/{{usage.machine}}/rootfs/provision.ready"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs provision
+exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs provision --machine="${usage_machine?}"

@@ -1,9 +1,10 @@
-# The first program which runs in QEMU: it starts the watchdog, then EFI Boot Guard
+# The first program which runs in QEMU, and the one started by the firmware on the Raspberry Pi. It starts the watchdog,
+# then EFI Boot Guard.
 
 pkgname=u-boot
 pkgver=2026.10
-pkgrel=2
-pkgdesc="Bootloader for the ARM machines of QEMU, which starts the watchdog"
+pkgrel=3
+pkgdesc="Bootloader for the Raspberry Pi and the ARM machines of QEMU, which starts the watchdog"
 arch=(aarch64)
 url="https://github.com/u-boot/u-boot"
 license=(GPL-2.0-or-later)
@@ -17,38 +18,69 @@ makedepends=(
 # It doesn't run in Linux, so the compiler options of the other packages are not for it
 options=(!buildflags)
 
+# Each machine has its own U-Boot: the name of its folder, and the configuration it starts from.
+# They have to be global (-g), because makepkg reads this file from a function.
+declare -gA _default_configs=(
+    [qemu]=qemu_arm64_defconfig
+    [raspberry-pi]=rpi_arm64_defconfig
+)
+
+# The options without which there is no watchdog
+declare -gA _watchdog_options=(
+    [qemu]="CONFIG_WDT_SBSA=y CONFIG_WATCHDOG_AUTOSTART=y"
+    [raspberry-pi]="CONFIG_WDT_BCM2835=y CONFIG_WATCHDOG=y CONFIG_WATCHDOG_AUTOSTART=y"
+)
+
 source=(
     "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
-    u-boot.config # What is different from the default configuration
+    # What is different from the default configurations
+    common.config
+    qemu.config
+    raspberry-pi.config
+    sd-card-watchdog.patch
 )
 sha256sums=(
     f943a88389c8fd70a6b0d061a88267465e143c7ca6ea2b75837ab20f5b60c739
-    b861c10381f83cb70a17658b42545f4bd9ee22f8a3d6cf65d2ea0b138dfecde7
+    05219fea801a3cd9a4bf5ecfba2a372977e60b54c6aa5cf21a3ca1ba732e889e
+    62bb225503f5b3e8ab21480f69268fc8ce8518ba64a4a341e8ad78a2dff269cb
+    9d715671863193966c8761a0daed213184408da736b50a985e32f8aedff8f4a6
+    8b352033e413ad17bcd25037f0b5a76c6e6063a1af24cb3513b03db237ffea27
 )
 
 prepare()
 {
     cd "${pkgname}-${pkgver}"
-    make qemu_arm64_defconfig
-    ./scripts/kconfig/merge_config.sh -m .config "${srcdir}/u-boot.config"
-    make olddefconfig
+    patch --strip=1 --input="${srcdir}/sd-card-watchdog.patch"
 
-    # U-Boot silently drops the options whose dependencies are missing. Without these ones, there is no watchdog.
-    local required_option
-    for required_option in CONFIG_WDT_SBSA=y CONFIG_WATCHDOG_AUTOSTART=y; do
-        if ! grep --quiet --line-regexp "${required_option}" .config; then
-            error "U-Boot has dropped ${required_option}!"
-            return 1
-        fi
+    local machine required_option
+    for machine in "${!_default_configs[@]}"; do
+        make O="${srcdir}/${machine}" "${_default_configs[${machine}]}"
+        ./scripts/kconfig/merge_config.sh -m -O "${srcdir}/${machine}" "${srcdir}/${machine}/.config" \
+            "${srcdir}/common.config" "${srcdir}/${machine}.config"
+        make O="${srcdir}/${machine}" olddefconfig
+
+        # U-Boot silently drops the options whose dependencies are missing
+        for required_option in ${_watchdog_options[${machine}]}; do
+            if ! grep --quiet --line-regexp "${required_option}" "${srcdir}/${machine}/.config"; then
+                error "U-Boot has dropped ${required_option} for ${machine}!"
+                return 1
+            fi
+        done
     done
 }
 
 build()
 {
-    make -C "${pkgname}-${pkgver}" u-boot.bin
+    local machine
+    for machine in "${!_default_configs[@]}"; do
+        make -C "${pkgname}-${pkgver}" O="${srcdir}/${machine}" u-boot.bin
+    done
 }
 
 package()
 {
-    install -D -m 644 -t "${pkgdir}/usr/lib/${pkgname}" "${pkgname}-${pkgver}/u-boot.bin"
+    local machine
+    for machine in "${!_default_configs[@]}"; do
+        install -D -m 644 -t "${pkgdir}/usr/lib/${pkgname}/${machine}" "${srcdir}/${machine}/u-boot.bin"
+    done
 }

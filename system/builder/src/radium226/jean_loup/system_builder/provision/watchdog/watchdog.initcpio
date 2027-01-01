@@ -2,9 +2,9 @@
 
 build()
 {
-    add_module "sbsa_gwdt"
     # Loaded right away, because U-Boot has already started the watchdog
-    echo "sbsa_gwdt" | add_file - "/etc/modules-load.d/watchdog.conf" 644
+    add_module "$( <"/etc/modules-load.d/watchdog.conf" )"
+    add_file "/etc/modules-load.d/watchdog.conf"
     add_file "/etc/systemd/system.conf.d/watchdog.conf"
 }
 

@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from machine import Machine
+from machine import BUILD_FOLDER, MACHINE_TYPE, Machine
+from radium226.jean_loup.system_builder.build_folder import BuildFolder
 
 StartMachine = Callable[..., Machine]
 GetImage = Callable[[str, Callable[[Path], None]], Path]
@@ -13,7 +14,7 @@ SIMULATED_DEVICES_FOLDER_PATH = Path(__file__).with_name("simulated_devices")
 
 # The upgrades of the day can't be predicted, so pacman has to think that these packages are old.
 # They are then really downloaded and installed again. The kernel also generates the initramfs.
-OUTDATED_PACKAGE_NAMES = ["linux-aarch64", "bash", "tzdata"]
+OUTDATED_PACKAGE_NAMES = [MACHINE_TYPE.kernel_package_name, "bash", "tzdata"]
 
 
 def outdate_packages(machine: Machine, slot: str, package_names: list[str]) -> None:
@@ -108,8 +109,8 @@ def simulated_image(shared_image: GetImage) -> Path:
 def start_machine(tmp_path: Path) -> Iterator[StartMachine]:
     machines: list[Machine] = []
 
-    def start(*backing_path: Path) -> Machine:
-        machine = Machine(tmp_path / f"disk-{len(machines)}.qcow2", *backing_path)
+    def start(backing_path: Path | None = None, build_folder: BuildFolder = BUILD_FOLDER) -> Machine:
+        machine = Machine(tmp_path / f"disk-{len(machines)}.qcow2", backing_path, build_folder)
         machines.append(machine)
         return machine
 

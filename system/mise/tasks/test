@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 #MISE description="Boot the system in QEMU, upgrade it and break it, with pytest (its arguments can be given)"
-#MISE depends=["build"]
+#MISE depends=["build --machine={{usage.machine}}"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
+#USAGE arg "[pytest_args]" var=#true double_dash="automatic" help="Given to pytest"
+
+# mise gives them as only one string, where each argument is quoted
+declare -a pytest_args=()
+eval "pytest_args=(${usage_pytest_args:-})"
 
 # Each test has its own machine: more of them at the same time would be too slow to boot
-exec uv run --locked --directory "./tests" pytest --numprocesses "${PROCESS_COUNT:-3}" --dist "worksteal" "${@}"
+MACHINE="${usage_machine?}" exec uv run --locked --directory "./tests" pytest --numprocesses "${PROCESS_COUNT:-3}" --dist "worksteal" "${pytest_args[@]}"

@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
+from radium226.jean_loup.system_builder.machine_types import MachineType
+
 
 class Step(StrEnum):
     """The steps of the build, which can run in parallel. The layers of the root filesystem have their own locks."""
@@ -19,6 +21,10 @@ class BuildFolder:
     """Where each step of the build writes its outputs, and finds the ones of the other steps."""
 
     path: Path
+
+    def of_machine(self, machine_type: MachineType) -> "BuildFolder":
+        """Each type of machine has its own system."""
+        return BuildFolder(self.path / machine_type.name)
 
     @staticmethod
     def mark_as_ready(ready_file_path: Path) -> None:
@@ -91,12 +97,21 @@ class BuildFolder:
         return self.rootfs_folder_path / "mounted"
 
     @property
+    def boot_folder_path(self) -> Path:
+        """What was in /boot: it's on other partitions than the root filesystem."""
+        return self.path / "boot"
+
+    @property
     def kernel_file_path(self) -> Path:
-        return self.path / "boot/Image"
+        return self.boot_folder_path / "Image"
 
     @property
     def initramfs_file_path(self) -> Path:
-        return self.path / "boot/initramfs.img"
+        return self.boot_folder_path / "initramfs.img"
+
+    def overlay_file_path(self, name: str) -> Path:
+        """Changes the device tree."""
+        return self.boot_folder_path / "overlays" / f"{name}.dtbo"
 
     # Image
 
@@ -113,6 +128,11 @@ class BuildFolder:
     def u_boot_file_path(self) -> Path:
         """Next to the image, because QEMU starts it directly."""
         return self.path / "u-boot.bin"
+
+    @property
+    def device_tree_file_path(self) -> Path:
+        """Given to U-Boot by QEMU, for the machines which need one."""
+        return self.path / "device-tree.dtb"
 
     @property
     def disk_file_path(self) -> Path:

@@ -1,5 +1,6 @@
 """A machine in QEMU, which is controlled with its serial console."""
 
+import os
 import re
 from base64 import b64encode
 from datetime import datetime
@@ -8,24 +9,33 @@ from pathlib import Path
 import pexpect
 
 from radium226.jean_loup.system_builder.build_folder import BuildFolder
-from radium226.jean_loup.system_builder.machine import create_disk, qemu_command
+from radium226.jean_loup.system_builder.machine_types import MACHINE_TYPES
+from radium226.jean_loup.system_builder.qemu import create_disk, qemu_command
 
-BUILD_FOLDER = BuildFolder(Path(__file__).parents[1] / "build")
+# Set by the test task
+MACHINE_TYPE = MACHINE_TYPES[os.environ.get("MACHINE", "qemu")]
+BUILD_FOLDER = BuildFolder(Path(__file__).parents[1] / "build").of_machine(MACHINE_TYPE)
 
 PROMPT = "@@@ "
 
 
 class Machine:
-    def __init__(self, disk_path: Path, backing_path: Path = BUILD_FOLDER.image_file_path) -> None:
-        """Its disk only contains what is different from the other one, which is never changed."""
-        create_disk(disk_path, backing_path)
+    def __init__(
+        self,
+        disk_path: Path,
+        backing_path: Path | None = None,
+        build_folder: BuildFolder = BUILD_FOLDER,
+    ) -> None:
+        """Its disk only contains what is different from the other one, which is never changed: the image by default."""
+        create_disk(disk_path, backing_path or build_folder.image_file_path)
+        self.build_folder = build_folder
         self.disk_path = disk_path
         self.log_file = disk_path.with_suffix(".log").open("a")
         self.start()
 
     def start(self, now: datetime | None = None) -> None:
         """Its clock can have another time than the one of this computer."""
-        program, *args = qemu_command(BUILD_FOLDER.u_boot_file_path, self.disk_path)
+        program, *args = qemu_command(MACHINE_TYPE, self.build_folder, self.disk_path)
         if now is not None:
             args += ["-rtc", f"base={now:%Y-%m-%dT%H:%M:%S}"]
         self.console = pexpect.spawn(

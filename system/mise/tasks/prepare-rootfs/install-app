@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #MISE description="Install the package of the application"
-#MISE depends=["prepare-rootfs:provision --cache={{usage.cache}}"]
+#MISE depends=["prepare-rootfs:provision --cache={{usage.cache}} --machine={{usage.machine}}"]
 #MISE sources=[
 #MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/app.py",
 #MISE   "../packages/build/repository/jean-loup-*.pkg.tar.*",
-#MISE   "build/rootfs/provision.ready",
+#MISE   "build/{{usage.machine}}/rootfs/provision.ready",
 #MISE ]
-#MISE outputs=["build/rootfs/app.ready"]
+#MISE outputs=["build/{{usage.machine}}/rootfs/app.ready"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-app --cache="${usage_cache?}"
+exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-app --machine="${usage_machine?}" --cache="${usage_cache?}"

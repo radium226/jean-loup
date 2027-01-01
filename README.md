@@ -53,6 +53,7 @@ The tasks can be called from any folder:
 | `mise //app:start` | Start the application on this computer, with fake devices |
 | `mise //packages:build` | Only build the packages |
 | `mise //system:build` | Only build the system, and the packages it needs |
+| `mise //system:build --machine=raspberry-pi` | Same, for the Raspberry Pi (it also works with `//:build`, and with the tasks below). It doesn't boot there yet, only in QEMU |
 | `mise //system:build --cache=no` | Same, but download everything again (it also works with `//:build`) |
 | `mise //system:write-settings` | Change the settings of the system which is already built |
 | `mise //system:start` | Boot the system in QEMU |

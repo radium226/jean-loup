@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 #MISE description="Put the layers together in the disk image, with the bootloaders"
-#MISE depends=["prepare-rootfs --cache={{usage.cache}}"]
+#MISE depends=["prepare-rootfs --cache={{usage.cache}} --machine={{usage.machine}}"]
 #MISE sources=[
 #MISE   "builder/src/radium226/jean_loup/system_builder/*.py",
 #MISE   "builder/src/radium226/jean_loup/system_builder/arch_linux/api_filesystems.py",
 #MISE   "builder/src/radium226/jean_loup/system_builder/image/*",
+#MISE   "builder/src/radium226/jean_loup/system_builder/qemu/device_tree.py",
+#MISE   "builder/src/radium226/jean_loup/system_builder/qemu/missing-devices.dtso",
 #MISE   "builder/src/radium226/jean_loup/system_builder/rootfs/layers.py",
-#MISE   "build/rootfs/app.ready",
+#MISE   "build/{{usage.machine}}/rootfs/app.ready",
 #MISE ]
-#MISE outputs=["build/system.img", "build/u-boot.bin"]
+#MISE outputs=["build/{{usage.machine}}/system.img", "build/{{usage.machine}}/u-boot.bin"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "./builder" jean-loup-system-builder build-image
+exec uv run --locked --project "./builder" jean-loup-system-builder build-image --machine="${usage_machine?}"

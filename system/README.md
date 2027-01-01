@@ -1,19 +1,36 @@
 # System
 
-Builds the disk image of the Arch Linux ARM (aarch64) system which contains the application. For now, it only boots in QEMU.
+Builds the disk image of the Arch Linux ARM (aarch64) system which contains the application, for two [machines](#machines). For now, both only boot in QEMU.
 
 ```bash
-mise run build # Creates build/system.img, without sudo
+mise run build # Creates build/qemu/system.img, without sudo
 mise run start # Boots it on the serial console (Ctrl-A X to quit)
 mise run test # Boots it, upgrades it and breaks it in QEMU
-mise run write-settings # Writes settings.json in build/system.img, without building it again
+mise run write-settings # Writes settings.json in build/qemu/system.img, without building it again
 mise run clean # Removes build/
 ```
+
+All of them, except `clean`, have a `--machine=raspberry-pi` option.
 
 There are two Python projects:
 
 * [`builder`](./builder/) builds the image and starts it: see [its organization](#builder)
 * [`tests`](./tests/) contains the tests in QEMU, and uses the builder to start the machines
+
+## Machines
+
+| `--machine` | `qemu` (by default) | `raspberry-pi` |
+| --- | --- | --- |
+| For | The tests | The Raspberry Pi Zero 2 W. It doesn't boot there yet, because the firmware is missing |
+| What QEMU simulates | A generic machine (`virt`) | A Raspberry Pi 3A+ (`raspi3ap`), which has nearly the same chip |
+| Kernel | `linux-aarch64`, the official one | `linux-rpi`, which has the drivers of the camera |
+| U-Boot | `qemu_arm64_defconfig` | `rpi_arm64_defconfig` |
+| Watchdog | `sbsa_gwdt` | `bcm2835_wdt` |
+| Device tree | The one of QEMU | The one of the Zero 2 W, which comes with the kernel |
+
+Everything else is the same. What differs is in [`machine_types.py`](./builder/src/radium226/jean_loup/system_builder/machine_types.py), and the QEMU commands are in [`command.py`](./builder/src/radium226/jean_loup/system_builder/qemu/command.py). Each machine has its own folder in `build/`, so both images can exist at the same time.
+
+On the real Raspberry Pi, the firmware gives the device tree to U-Boot, with the overlays of `config.txt`. QEMU has no firmware, so `build-image` applies the same overlays. It also removes [what QEMU doesn't simulate](./builder/src/radium226/jean_loup/system_builder/qemu/missing-devices.dtso), like the Wi-Fi chip.
 
 ## Layers
 
@@ -42,7 +59,7 @@ So after a change, on a computer with 8 cores:
 * Of the packages: 1 min 50, and up to 15 minutes when all of our own ones are also built
 * Of the [settings](#settings): less than a second
 
-Each layer is a folder of `build/rootfs`, which only contains what is different from the ones below, thanks to [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html). When a layer is built again, the ones above are too: they always start from nothing, so the result is the same as with a full build.
+Each layer is a folder of `build/<machine>/rootfs`, which only contains what is different from the ones below, thanks to [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html). When a layer is built again, the ones above are too: they always start from nothing, so the result is the same as with a full build.
 
 The initramfs takes 45 seconds of the second layer, but doesn't have its own one: it contains files of several topics of [`provision`](#provision), so it would have to be generated again after most of the changes there.
 
@@ -89,7 +106,7 @@ The signatures of the packages and the checksums of the sources are always check
 
 `root` is logged in automatically on the consoles: the screen and the serial port. Its password is `root`. There is a network, but no SSH: both have to change before there is any remote access.
 
-`start` keeps its changes in `build/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU. The website of the application is at `http://localhost:8080`, or another port with `--website-port`.
+`start` keeps its changes in `build/<machine>/disk.qcow2`, until the image is built again. The size of its disk is set with `DISK_SIZE` (`8G` by default), and its arguments are given to QEMU. The website of the application is at `http://localhost:8080`, or another port with `--website-port`.
 
 ## Requirements
 
@@ -97,7 +114,7 @@ uv is installed by mise. It then installs the Python dependencies, like pyinfra 
 
 The other tools depend on the host. On Arch Linux, the following packages are needed:
 
-* For the image: `dosfstools` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
+* For the image: `dosfstools` `dtc` `e2fsprogs` `mtools` `qemu-img` `qemu-system-aarch64` `qemu-user-static` `qemu-user-static-binfmt`
 * For [our own packages](../packages/), optional: `aarch64-linux-gnu-gcc` and `distcc`, which make the build of the camera packages about 3 times faster
 
 ### Without root
@@ -145,7 +162,7 @@ If the values are different, look for a `qemu-aarch64-static.conf` in `/etc/binf
 * `rootfs`: builds the [layers](#layers). The packages of the first one are in `packages.txt`
 * `provision`: what pyinfra does in the second one, see [below](#provision)
 * `image`: puts everything in the partitions of `partitions.sfdisk`. It takes the bootloaders from the root filesystem, where their packages are installed, and configures the slots with its `bg_setenv`. It also writes the [settings](#settings)
-* `machine`: the disk and the QEMU command of the machine, for `start` and for the tests
+* `qemu`: the disk and the QEMU command of the machine, for `start` and for the tests, and the device tree of the Raspberry Pi
 
 What is next to these packages is shared by the steps of the build:
 
@@ -156,14 +173,15 @@ What is next to these packages is shared by the steps of the build:
 * `locks`: lets several builds run at the same time
 * `namespace` and `mounts`: what is needed to work without `root`
 * `slots`: the slots A and B
+* `machine_types`: what differs between the [machines](#machines)
 
-So a change in one of these modules builds all the layers and the image again (and also our packages for `arch_linux`), but a change in `machine` or in `cli` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/).
+So a change in one of these modules builds all the layers and the image again (and also our packages for `arch_linux`), but a change in `cli` or in the commands of `qemu` builds nothing. The sources of each step are at the top of its [mise task](./mise/tasks/).
 
 `mise //:check` runs ruff, ty, and the tests of the builder, which are fast and don't start QEMU.
 
 ## Boot
 
-1. **U-Boot** starts the watchdog. The timeout is the one of the device tree given by QEMU: 30 seconds
+1. **U-Boot** starts the watchdog. The timeout is the one of the device tree given by QEMU: 30 seconds. The watchdog of the Raspberry Pi can't wait more than 15 seconds, so U-Boot keeps it happy while it loads the kernel
 2. **EFI Boot Guard** boots the slot (A or B) whose configuration has the highest revision. It has no watchdog driver for ARM, so its own timeout has to be 0
 3. **systemd** takes over the watchdog, first in the initramfs and then in the system. It can't be stopped anymore (`nowayout`), so the machine is also reset if systemd itself crashes
 
@@ -192,7 +210,7 @@ The keyring of pacman is in `/data`. Each machine generates its own during its f
 
 ## Tests
 
-`mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/system.img`, and controls it with its serial console. The disk of `start` is not used.
+`mise run test` runs the [pytest](https://docs.pytest.org/) tests of [`tests`](./tests/). Each test starts its own machine in QEMU, on a disk which only contains what is different from `build/<machine>/system.img`, and controls it with its serial console. The disk of `start` is not used.
 
 The camera is only tested without any real one: `rpicam-still` has to start and to find none, then to take a picture with the virtual camera of libcamera (thanks to [two small patches](../packages/README.md#why-are-there-patches)). The code of the real camera can only be tested on a Raspberry Pi.
 
@@ -203,7 +221,10 @@ They need the network, because they really upgrade packages, and they are slow b
 ```bash
 mise run test -k power_cut # Only some of the tests
 PROCESS_COUNT=1 mise run test # One machine at a time, instead of 3
+mise run test --machine=raspberry-pi # With the other image
 ```
+
+With `--machine=raspberry-pi`, the tests which need the PiSugar are skipped: `linux-rpi` doesn't have `i2c-stub`. The upgrades have not been tried until their end there yet, because the SD card of QEMU is very slow.
 
 When a test fails, its disk and the output of its console are kept in `/tmp/pytest-of-$USER`.
 

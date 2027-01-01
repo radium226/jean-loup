@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 #MISE description="Build all the projects"
-#MISE depends=["//app:build", "//packages:build --cache={{usage.cache}}", "//system:build --cache={{usage.cache}}"]
+#MISE depends=["//app:build", "//packages:build --cache={{usage.cache}}", "//system:build --cache={{usage.cache}} --machine={{usage.machine}}"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }

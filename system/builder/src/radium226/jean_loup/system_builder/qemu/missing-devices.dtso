@@ -1,0 +1,14 @@
+// What the Raspberry Pi has, but not the one of QEMU
+/dts-v1/;
+/plugin/;
+
+// Only the watchdog, without the second group of registers, which is for the power domains: Linux crashes when it reads it
+&{/soc/watchdog@7e100000} {
+	reg = <0x7e100000 0x114>;
+	reg-names = "pm";
+};
+
+// The Wi-Fi chip
+&{/soc/mmcnr@7e300000} {
+	status = "disabled";
+};

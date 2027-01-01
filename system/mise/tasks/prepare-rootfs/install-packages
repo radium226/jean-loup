@@ -12,7 +12,8 @@
 #MISE   "!../packages/build/repository/jean-loup-*",
 #MISE ]
 # With --cache=no, the output never exists, so that mise always runs the task (and warns about it)
-#MISE outputs=["build/rootfs/packages.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#MISE outputs=["build/{{usage.machine}}/rootfs/packages.ready{% if usage.cache == 'no' %}.never{% endif %}"]
+#USAGE flag "--machine <machine>" help="Which machine the system is for" default="qemu" { choices "qemu" "raspberry-pi" }
 #USAGE flag "--cache <cache>" help="Use the cache of downloads, or download everything again" default="yes" { choices "yes" "no" }
 
-exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-packages --cache="${usage_cache?}"
+exec uv run --locked --project "./builder" jean-loup-system-builder prepare-rootfs install-packages --machine="${usage_machine?}" --cache="${usage_cache?}"
