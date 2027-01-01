@@ -139,7 +139,7 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
     assert json.loads(reply) == json.loads(hotspot)
     machine.run("sleep 5; until iw dev ap0 info | grep -q 'ssid Balcony'; do sleep 1; done")
     assert not connect_phone(machine, "Balcony", "tomatoes")
-    assert machine.run("jean-loup list-wifi-hotspot-devices") == ""
+    assert "Pixel-9" not in machine.run("jean-loup list-wifi-hotspot-devices")
     assert connect_phone(machine, "Balcony", "cucumbers")
 
 

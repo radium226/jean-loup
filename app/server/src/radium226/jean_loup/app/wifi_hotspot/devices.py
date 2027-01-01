@@ -7,7 +7,8 @@ from typing import Any
 
 from radium226.jean_loup.app.common.wifi_card import run_command
 
-STATION_PATTERN = re.compile(r"^Station ([0-9a-f:]{17}) ", re.MULTILINE)
+# A device which tries a wrong password is also a station, but it's not authorized
+AUTHORIZED_STATION_PATTERN = re.compile(r"^Station ([0-9a-f:]{17}) .*\n(?:\t.*\n)*?\tauthorized:\s+yes$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ def find_devices(stations: str, network_status: dict[str, Any]) -> list[Device]:
         for lease in network_status.get("DHCPServer", {}).get("Leases", [])
     }
     devices = []
-    for mac_address in STATION_PATTERN.findall(stations):
+    for mac_address in AUTHORIZED_STATION_PATTERN.findall(stations):
         lease = leases.get(mac_address, {})
         devices.append(Device(mac_address, lease.get("AddressString"), lease.get("Hostname")))
     return devices

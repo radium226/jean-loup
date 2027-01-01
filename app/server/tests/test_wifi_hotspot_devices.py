@@ -4,10 +4,14 @@ STATIONS = """\
 Station 02:00:00:00:01:00 (on ap0)
 \tauthorized:\tyes
 \tinactive time:\t177 ms
+Station 02:00:00:00:05:00 (on ap0)
+\tauthorized:\tno
+\tinactive time:\t12 ms
 Station 02:00:00:00:02:0a (on ap0)
+\tinactive time:\t177 ms
 \tauthorized:\tyes
 Station 02:00:00:00:03:00 (on ap0)
-\tauthorized:\tno
+\tauthorized:\tyes
 """
 
 NETWORK_STATUS = {
@@ -17,6 +21,7 @@ NETWORK_STATUS = {
             {"AddressString": "10.42.0.101", "Hostname": "Pixel-9", "HardwareAddress": [2, 0, 0, 0, 1, 0]},
             {"AddressString": "10.42.0.102", "HardwareAddress": [2, 0, 0, 0, 2, 10]},
             {"AddressString": "10.42.0.103", "Hostname": "has-left", "HardwareAddress": [2, 0, 0, 0, 4, 0]},
+            {"AddressString": "10.42.0.104", "Hostname": "wrong-password", "HardwareAddress": [2, 0, 0, 0, 5, 0]},
         ]
     },
 }
