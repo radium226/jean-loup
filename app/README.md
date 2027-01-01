@@ -95,6 +95,19 @@ The first settings come from the [settings partition](../system/README.md#settin
 }
 ```
 
+## Update a machine
+
+`mise run update-inplace` builds the application and installs it on a machine which is already running, then reboots it and waits until the new version is confirmed. It takes the address of the machine as an argument (`jean-loup.local` by default), and needs a [key for SSH](../system/README.md#ssh).
+
+It doesn't change the slot which is running, but [the other one](../system/README.md#upgrade), which it overwrites. So if the new version doesn't start, the machine goes back to the old one by itself. The pictures and the settings are kept.
+
+If the key isn't the default one, give the options of SSH in a `mise.local.toml`:
+
+```toml
+[env]
+JEAN_LOUP_SSH_OPTIONS = "-i ~/.ssh/other-key"
+```
+
 ## Tests
 
 The tests start the real services, on their real sockets. The devices are replaced by the programs of [`tests/fakes`](./server/tests/fakes/), which have the same varlink interfaces and are also the ones of `mise run start`. They never call the systemd of this computer, and never read its logs.

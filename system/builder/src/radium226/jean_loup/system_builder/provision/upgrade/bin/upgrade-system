@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Upgrades the packages without touching the running system: its slot (A or B) is copied to the other one,
 # which is upgraded, then used by the next boot. See also confirm-upgrade.
+#
+# With some package files as arguments, it only installs them, without the network: see //app:update-inplace
 
 set -euEo pipefail
 
@@ -24,6 +26,7 @@ main()
         # Every mount is private to this namespace, so they all vanish with it
         INSIDE_NAMESPACE="true" exec unshare --mount --propagation "private" "${0}" "${@}"
     fi
+    declare -a package_file_paths=( "${@}" )
     trap 'log "The upgrade has failed (line ${LINENO}): the current slot is still the one which boots! "' ERR
 
     declare slot other_slot
@@ -36,7 +39,12 @@ main()
 
     declare root_folder_path="${WORK_FOLDER_PATH}/root"
     declare upgrades
-    find_upgrades
+    if (( ${#package_file_paths[@]} > 0 )); then
+        ls "${package_file_paths[@]}" >"/dev/null"
+        upgrades="$( printf '%s\n' "${package_file_paths[@]##*/}" )"
+    else
+        find_upgrades
+    fi
     if [[ -z "${upgrades}" ]]; then
         log "There is nothing to upgrade. "
         return 0
@@ -148,6 +156,31 @@ upgrade_packages()
     # If the power was cut during the last upgrade, the packages it downloaded may be damaged
     rm -rf "${PACMAN_FOLDER_PATH}/cache"
     mkdir -p "${PACMAN_FOLDER_PATH}/cache"
+    if (( ${#package_file_paths[@]} > 0 )); then
+        install_package_files
+    else
+        upgrade_from_repositories
+    fi
+
+    declare pacnew_file_paths
+    pacnew_file_paths="$( find "${root_folder_path}/etc" -name "*.pacnew" -printf '/etc/%P\n' )"
+    [[ -z "${pacnew_file_paths}" ]] || log "The new version of these files has not been used: "$'\n'"${pacnew_file_paths}"
+
+    # Otherwise, systemd thinks at each boot that /usr has just been updated
+    touch "${root_folder_path}/usr"
+    touch -r "${root_folder_path}/usr" "${root_folder_path}/etc/.updated" "${root_folder_path}/var/.updated"
+}
+
+install_package_files()
+{
+    log "Installing the packages... "
+    cp "${package_file_paths[@]}" "${PACMAN_FOLDER_PATH}/cache"
+    declare -a package_file_names=( "${package_file_paths[@]##*/}" )
+    run_in_root pacman --noconfirm -U "${package_file_names[@]/#/${PACMAN_FOLDER_PATH}/cache/}"
+}
+
+upgrade_from_repositories()
+{
     if [[ ! -e "${PACMAN_FOLDER_PATH}/gnupg/.ready" ]]; then
         log "Generating the keyring of pacman... "
         rm -rf "${PACMAN_FOLDER_PATH}/gnupg"
@@ -161,14 +194,6 @@ upgrade_packages()
 
     log "Upgrading the packages... "
     run_in_root pacman --cachedir "${PACMAN_FOLDER_PATH}/cache" --noconfirm -Syu
-
-    declare pacnew_file_paths
-    pacnew_file_paths="$( find "${root_folder_path}/etc" -name "*.pacnew" -printf '/etc/%P\n' )"
-    [[ -z "${pacnew_file_paths}" ]] || log "The new version of these files has not been used: "$'\n'"${pacnew_file_paths}"
-
-    # Otherwise, systemd thinks at each boot that /usr has just been updated
-    touch "${root_folder_path}/usr"
-    touch -r "${root_folder_path}/usr" "${root_folder_path}/etc/.updated" "${root_folder_path}/var/.updated"
 }
 
 run_in_root()

@@ -240,6 +240,8 @@ EFI Boot Guard only tries the new slot once. `confirm-upgrade` runs at each boot
 
 To see what happened: `journalctl -t upgrade-system` and `journalctl -u confirm-upgrade`, with `-b -1` for the previous boot. `bg_printenv` shows the state of both slots.
 
+With some package files as arguments, it only installs them, with the same steps but without the network. This is what `mise //app:update-inplace` does, to try a new version of the [application](../app/README.md#update-a-machine) without writing the SD card again. If the package needs another one which isn't installed yet, it fails.
+
 Only the packages are upgraded: what is [provisioned](#provision) needs a new image. When a package has a new version of a file which was changed, `upgrade-system` shows the name of its `.pacnew` file.
 
 The keyring of pacman is in `/data`. Each machine generates its own during its first upgrade, because it contains a private key.

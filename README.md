@@ -51,6 +51,7 @@ The tasks can be called from any folder:
 | `mise //:clean` | Remove what has been built |
 | `mise //app:build` | Only build the application |
 | `mise //app:start` | Start the application on this computer, with fake devices |
+| `mise //app:update-inplace [host]` | Build the application and install it on a machine which is already running, through SSH |
 | `mise //packages:build` | Only build the packages |
 | `mise //system:build` | Only build the system, and the packages it needs |
 | `mise //system:build --machine=raspberry-pi` | Same, for the Raspberry Pi (it also works with `//:build`, and with the tasks below) |

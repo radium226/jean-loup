@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#MISE description="Install the application on a machine which is already running, through SSH, then reboot it"
+#MISE depends=["//packages:build:jean-loup"]
+#USAGE arg "[host]" help="The name or the address of the machine" default="jean-loup.local"
+
+set -euEo pipefail
+
+declare HOST="root@${usage_host?}"
+declare PACKAGE_FILE_GLOB="../packages/build/repository/jean-loup-[0-9]*.pkg.tar.xz"
+# The one of this folder, because the machine may have an older one
+declare UPGRADE_FILE_PATH="../system/builder/src/radium226/jean_loup/system_builder/provision/upgrade/bin/upgrade-system"
+declare REMOTE_FOLDER_PATH="/run/update-inplace"
+declare TIMEOUT=600 # In seconds, for the reboot
+
+# For example "-i ~/.ssh/other-key"
+declare -a SSH_OPTIONS=( -o "ConnectTimeout=5" -o "ServerAliveInterval=10" )
+eval "SSH_OPTIONS+=( ${JEAN_LOUP_SSH_OPTIONS:-} )"
+
+main()
+{
+    declare -a package_file_paths
+    mapfile -t package_file_paths < <( compgen -G "${PACKAGE_FILE_GLOB}" )
+    (( ${#package_file_paths[@]} == 1 )) || die "There should be one package, not ${#package_file_paths[@]}! "
+
+    declare boot_id slot is_confirmed
+    declare state
+    state="$( read_state )" || die "${HOST} can't be reached! "
+    read -r boot_id slot is_confirmed <<<"${state}"
+    declare old_boot_id="${boot_id}" old_slot="${slot}"
+
+    run_on_machine "rm -rf ${REMOTE_FOLDER_PATH} && mkdir ${REMOTE_FOLDER_PATH}"
+    scp -q "${SSH_OPTIONS[@]}" "${package_file_paths[0]}" "${UPGRADE_FILE_PATH}" "${HOST}:${REMOTE_FOLDER_PATH}/"
+    # It ends with a reboot, which can close the connection (255)
+    declare -i exit_code=0
+    run_on_machine "bash ${REMOTE_FOLDER_PATH}/upgrade-system ${REMOTE_FOLDER_PATH}/*.pkg.tar.xz" || exit_code="${?}"
+    (( exit_code == 0 || exit_code == 255 )) || die "The update has failed: the machine still uses the old version. "
+
+    echo "==> Waiting for the machine... " >&2
+    declare -i deadline="$(( SECONDS + TIMEOUT ))"
+    while (( SECONDS < deadline )); do
+        sleep 5
+        state="$( read_state 2>"/dev/null" )" || continue
+        read -r boot_id slot is_confirmed <<<"${state}"
+        [[ "${boot_id}" != "${old_boot_id}" ]] || continue
+        [[ "${slot}" != "${old_slot}" ]] || die "The new version doesn't start: the machine went back to the old one. "
+        if [[ "${is_confirmed}" == "yes" ]]; then
+            echo "==> The new version is running, on the slot ${slot^^}. " >&2
+            return 0
+        fi
+    done
+    die "The machine has not confirmed the new version after ${TIMEOUT} seconds! "
+}
+
+# Its boot, its slot, and whether the upgrade is confirmed
+read_state()
+{
+    # shellcheck disable=SC2016 # It's expanded by the machine
+    run_on_machine '
+        slot="$( sed -E "s/.*root=PARTLABEL=system-([ab]).*/\1/" /proc/cmdline )"
+        journalctl -b -u confirm-upgrade --no-pager | grep -q "The upgrade is confirmed" && confirmed=yes || confirmed=no
+        echo "$( cat /proc/sys/kernel/random/boot_id ) ${slot} ${confirmed}"
+    '
+}
+
+run_on_machine()
+{
+    # shellcheck disable=SC2029 # It's expanded by this computer
+    ssh "${SSH_OPTIONS[@]}" "${HOST}" "${1}"
+}
+
+die()
+{
+    echo "${*}" >&2
+    exit 1
+}
+
+main
