@@ -12,20 +12,12 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.11,<1"]
+build-backend = "uv_build"
 
-[tool.hatch.build.targets.wheel]
-sources = ["src"]
-only-include = ["src/radium226/jean_loup/app"]
-
-[tool.hatch.build.targets.sdist]
-# What the Arch Linux package needs
-only-include = ["src", "systemd"]
-
-[tool.hatch.build]
-# They are built from the ui folder just before, so git ignores them
-artifacts = ["src/radium226/jean_loup/app/website/static"]
+[tool.uv.build-backend]
+module-name = "radium226.jean_loup.app"
+source-include = ["systemd/**"] # What the Arch Linux package needs
 
 [dependency-groups]
 dev = [
