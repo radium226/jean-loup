@@ -1,5 +1,6 @@
 [Unit]
 Description=Wi-Fi hotspot of Jean-Loup
+PartOf=jean-loup.target
 
 [Socket]
 ListenStream=/run/jean-loup/radium226.JeanLoup.WifiHotspot

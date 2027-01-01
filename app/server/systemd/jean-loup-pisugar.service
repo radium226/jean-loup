@@ -1,8 +1,9 @@
 [Unit]
 Description=PiSugar of Jean-Loup
+PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/bin/python -m radium226.jean_loup.app.pisugar
+ExecStart=/usr/bin/jean-loup pisugar
 User=jean-loup-pisugar
 
 # Nothing else than what it needs

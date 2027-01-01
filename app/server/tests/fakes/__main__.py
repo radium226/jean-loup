@@ -2,7 +2,6 @@
 
 import os
 import subprocess
-import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -34,17 +33,17 @@ def main() -> None:
             "JEAN_LOUP_WEBSITE_PORT": str(PORT),
         }
         commands = [
-            ("fakes.camera", folder),
-            ("fakes.pisugar", folder),
-            ("fakes.wifi_hotspot", folder),
-            ("fakes.wifi_client", folder),
-            ("radium226.jean_loup.app.controller",),
-            ("radium226.jean_loup.app.website",),
+            ("python", "-m", "fakes.camera", folder),
+            ("python", "-m", "fakes.pisugar", folder),
+            ("python", "-m", "fakes.wifi_hotspot", folder),
+            ("python", "-m", "fakes.wifi_client", folder),
+            ("jean-loup", "controller"),
+            ("jean-loup", "website"),
         ]
         processes = []
         try:
             for command in commands:
-                processes.append(subprocess.Popen([sys.executable, "-m", *command], env=env))
+                processes.append(subprocess.Popen(command, env=env))
                 time.sleep(0.5)  # The controller needs the other ones
             print("The website is ready:", *(f"http://{host}:{PORT}" for host in hosts))  # noqa: T201
             processes[-1].wait()

@@ -93,6 +93,14 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     camera_socket = "/run/jean-loup/radium226.JeanLoup.Camera"
     machine.run(f"! setpriv --reuid=jean-loup-website --regid=jean-loup --clear-groups test -w {camera_socket}")
 
+    # The whole application restarts, then the services start again when they are needed
+    machine.run("systemctl stop jean-loup.target")
+    assert machine.run("systemctl list-units --plain --no-legend 'jean-loup*'") == ""
+    machine.run("systemctl start jean-loup.target && systemctl restart jean-loup.target")
+    machine.run("systemctl is-active jean-loup.target jean-loup-website.service jean-loup-camera.socket")
+    assert isinstance(call_api(machine, "POST", "pictures"), dict)
+    assert machine.run("systemctl --failed --quiet") == ""
+
     # What systemd runs at the very end
     control = "python -c 'from radium226.jean_loup.app.pisugar.smbus import I2CDevice as D; d = D(0, 0x57).__enter__();"
     machine.run(f"{control} d.write(2, 0xFF)'")

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 import varlink
-from conftest import StartService
+from conftest import FAKE_SERVICES, StartService
 from fakes.pisugar import create_fake_pisugar
 
 from radium226.jean_loup.app.common.varlink import connect, error_name
@@ -45,7 +45,7 @@ def test_cutting_the_power_only_changes_the_output(tmp_path: Path) -> None:
 
 def test_the_service(tmp_path: Path, start_service: StartService) -> None:
     fake_pisugar = create_fake_pisugar(tmp_path)
-    start_service("PiSugar", "fakes.pisugar", tmp_path)
+    start_service("PiSugar", *FAKE_SERVICES["PiSugar"], tmp_path)
     with connect("PiSugar", timeout=10) as pisugar:
         pisugar.SetAlarm("07:30:00")
         pisugar.SetClock("2026-12-31T23:59:58Z")
@@ -68,7 +68,7 @@ def press_button(device: Device, value: int) -> None:
 
 
 def test_the_service_runs_without_any_pisugar(start_service: StartService) -> None:
-    start_service("PiSugar", "radium226.jean_loup.app.pisugar", JEAN_LOUP_I2C_BUS="99")
+    start_service("PiSugar", "jean-loup", "pisugar", JEAN_LOUP_I2C_BUS="99")
     for _ in range(2):
         with connect("PiSugar", timeout=10) as pisugar, pytest.raises(varlink.VarlinkError) as error:
             pisugar.GetStatus()

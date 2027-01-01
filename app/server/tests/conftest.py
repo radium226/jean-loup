@@ -1,6 +1,5 @@
 import os
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -14,10 +13,10 @@ StartService = Callable[..., subprocess.Popen[bytes]]
 
 # The ones which replace the hardware
 FAKE_SERVICES = {
-    "Camera": "fakes.camera",
-    "PiSugar": "fakes.pisugar",
-    "WifiHotspot": "fakes.wifi_hotspot",
-    "WifiClient": "fakes.wifi_client",
+    "Camera": ("python", "-m", "fakes.camera"),
+    "PiSugar": ("python", "-m", "fakes.pisugar"),
+    "WifiHotspot": ("python", "-m", "fakes.wifi_hotspot"),
+    "WifiClient": ("python", "-m", "fakes.wifi_client"),
 }
 
 
@@ -35,15 +34,15 @@ def start_service(sockets_folder: None) -> Iterator[StartService]:  # noqa: ARG0
     """Start a service in another process, like systemd does."""
     processes: list[subprocess.Popen[bytes]] = []
 
-    def start(service_name: str, module_name: str, *args: str | Path, **env: str | Path) -> subprocess.Popen[bytes]:
+    def start(service_name: str, *command: str | Path, **env: str | Path) -> subprocess.Popen[bytes]:
         process = subprocess.Popen(
-            [sys.executable, "-m", module_name, *args],
+            command,
             env={**os.environ, **{name: str(value) for name, value in env.items()}},
             cwd=Path(__file__).parent,
         )
         processes.append(process)
         wait_until(lambda: socket_path(service_name).exists() or process.poll() is not None)
-        assert process.poll() is None, f"{module_name} has stopped"
+        assert process.poll() is None, f"{service_name} has stopped"
         with connect(service_name, timeout=10):
             pass  # It answers
         return process

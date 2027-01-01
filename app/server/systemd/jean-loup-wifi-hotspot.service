@@ -1,8 +1,9 @@
 [Unit]
 Description=Wi-Fi hotspot of Jean-Loup
+PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/bin/python -m radium226.jean_loup.app.wifi_hotspot
+ExecStart=/usr/bin/jean-loup wifi-hotspot
 User=jean-loup-wifi-hotspot
 RuntimeDirectory=jean-loup-wifi-hotspot
 # hostapd receives the passwords in raw packets

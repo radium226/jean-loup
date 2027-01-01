@@ -41,7 +41,7 @@ package()
     python -m installer --destdir="${pkgdir}" dist/*.whl
 
     declare systemd_folder_path="${pkgdir}/usr/lib/systemd"
-    install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket}
+    install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket,target}
     install -D -m 644 systemd/wifi-hotspot.network "${systemd_folder_path}/network/50-jean-loup-wifi-hotspot.network"
     install -D -m 644 systemd/wifi-client.network "${systemd_folder_path}/network/50-jean-loup-wifi-client.network"
     install -D -m 755 systemd/cut-power.shutdown "${systemd_folder_path}/system-shutdown/jean-loup-cut-power"
@@ -50,12 +50,6 @@ package()
     install -D -m 644 systemd/devices.rules "${pkgdir}/usr/lib/udev/rules.d/70-jean-loup.rules"
 
     # Enabled as soon as the package is installed
-    declare unit
-    install -d "${systemd_folder_path}/system/"{sockets,multi-user}.target.wants
-    for unit in jean-loup-{camera,pisugar,wifi-hotspot,wifi-client,controller}.socket; do
-        ln -s "../${unit}" "${systemd_folder_path}/system/sockets.target.wants/${unit}"
-    done
-    for unit in jean-loup-{controller,website}.service; do
-        ln -s "../${unit}" "${systemd_folder_path}/system/multi-user.target.wants/${unit}"
-    done
+    install -d "${systemd_folder_path}/system/multi-user.target.wants"
+    ln -s "../jean-loup.target" "${systemd_folder_path}/system/multi-user.target.wants/jean-loup.target"
 }

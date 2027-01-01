@@ -1,8 +1,9 @@
 [Unit]
 Description=Wi-Fi client of Jean-Loup
+PartOf=jean-loup.target
 
 [Service]
-ExecStart=/usr/bin/python -m radium226.jean_loup.app.wifi_client
+ExecStart=/usr/bin/jean-loup wifi-client
 User=jean-loup-wifi-client
 RuntimeDirectory=jean-loup-wifi-client
 # wpa_supplicant receives the keys in raw packets

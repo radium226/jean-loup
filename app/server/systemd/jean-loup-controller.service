@@ -1,12 +1,15 @@
 [Unit]
 Description=Controller of Jean-Loup
+PartOf=jean-loup.target
 RequiresMountsFor=/data/app
 After=settings.service
+# The services that it calls
+After=jean-loup-camera.socket jean-loup-pisugar.socket jean-loup-wifi-hotspot.socket jean-loup-wifi-client.socket
 # It asks the PiSugar what time it is
 Before=jean-loup-website.service
 
 [Service]
-ExecStart=/usr/bin/python -m radium226.jean_loup.app.controller
+ExecStart=/usr/bin/jean-loup controller
 Restart=on-failure
 RestartSec=5
 # root, because systemd only lets root power off the machine without polkit. But it can only write in its
@@ -26,6 +29,3 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 PrivateNetwork=yes
 PrivateDevices=yes
-
-[Install]
-WantedBy=multi-user.target

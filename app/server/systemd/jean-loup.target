@@ -1,0 +1,7 @@
+# Starts, stops and restarts the whole application: the units are all PartOf this one
+[Unit]
+Description=Jean-Loup
+Wants=jean-loup-controller.service jean-loup-website.service
+# They start the other services when they are needed
+Wants=jean-loup-camera.socket jean-loup-pisugar.socket jean-loup-wifi-hotspot.socket jean-loup-wifi-client.socket
+Wants=jean-loup-controller.socket

@@ -44,15 +44,16 @@ class Website:
 @pytest.fixture
 def website(tmp_path: Path, start_service: StartService) -> Website:
     create_fake_pisugar(tmp_path)
-    for name, module_name in FAKE_SERVICES.items():
-        start_service(name, module_name, tmp_path)
-    start_service("Controller", "radium226.jean_loup.app.controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
+    for name, command in FAKE_SERVICES.items():
+        start_service(name, *command, tmp_path)
+    start_service("Controller", "jean-loup", "controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
     with socket.socket() as free_socket:
         free_socket.bind(("127.0.0.1", 0))
         port = free_socket.getsockname()[1]
     start_service(
         "Controller",  # The website has no socket of its own
-        "radium226.jean_loup.app.website",
+        "jean-loup",
+        "website",
         JEAN_LOUP_DATA_FOLDER=tmp_path,
         JEAN_LOUP_WEBSITE_HOSTS="127.0.0.1 127.0.0.2",
         JEAN_LOUP_WEBSITE_PORT=str(port),
