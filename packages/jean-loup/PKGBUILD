@@ -40,6 +40,10 @@ package()
     cd "radium226_jean_loup-${pkgver}"
     python -m installer --destdir="${pkgdir}" dist/*.whl
 
+    # Only systemd runs the services, so they are not with the commands. Arch Linux has no libexec folder
+    install -d "${pkgdir}/usr/lib/jean-loup"
+    mv "${pkgdir}/usr/bin/jean-loup-"* "${pkgdir}/usr/lib/jean-loup/"
+
     declare systemd_folder_path="${pkgdir}/usr/lib/systemd"
     install -D -m 644 -t "${systemd_folder_path}/system" systemd/*.{service,socket,target}
     install -D -m 644 systemd/wifi-hotspot.network "${systemd_folder_path}/network/50-jean-loup-wifi-hotspot.network"

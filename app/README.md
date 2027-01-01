@@ -42,7 +42,7 @@ command ─┘                 ├─> wifi-hotspot
 
 [`common`](./server/src/radium226/jean_loup/app/common/) is what they share, and [`systemd`](./server/systemd/) contains their units.
 
-* Each program has a unit with the same name, like `jean-loup-wifi-client`, and explains its options with `--help`. They are all part of `jean-loup.target`, so `systemctl restart jean-loup.target` restarts the whole application
+* The programs of the services are in `/usr/lib/jean-loup/`. Each one has a unit with the same name, like `jean-loup-wifi-client`, and explains its options with `--help`. They are all part of `jean-loup.target`, so `systemctl restart jean-loup.target` restarts the whole application
 * Each service listens on `/run/jean-loup/<interface>`. systemd creates these sockets, so the camera, the Wi-Fi hotspot and the Wi-Fi client are only started when they are needed
 * Its interface is in the `.varlink` file of its package. `varlinkctl` can call it: `varlinkctl call /run/jean-loup/radium226.JeanLoup.Camera radium226.JeanLoup.Camera.TakePicture '{}'`
 * When a device is missing, the methods return an error but the service doesn't fail, because a service which has failed cancels an [upgrade](../system/README.md)

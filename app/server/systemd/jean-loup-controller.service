@@ -9,7 +9,7 @@ After=jean-loup-camera.socket jean-loup-pisugar.socket jean-loup-wifi-hotspot.so
 Before=jean-loup-website.service
 
 [Service]
-ExecStart=/usr/bin/jean-loup-controller
+ExecStart=/usr/lib/jean-loup/jean-loup-controller
 Restart=on-failure
 RestartSec=5
 # root, because systemd only lets root power off the machine without polkit. But it can only write in its

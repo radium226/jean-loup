@@ -93,6 +93,9 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     camera_socket = "/run/jean-loup/radium226.JeanLoup.Camera"
     machine.run(f"! setpriv --reuid=jean-loup-website --regid=jean-loup --clear-groups test -w {camera_socket}")
 
+    # Only the command is for the users
+    assert machine.run("ls /usr/bin/jean-loup*") == "/usr/bin/jean-loup"
+
     # The whole application restarts, then the services start again when they are needed
     machine.run("systemctl stop jean-loup.target")
     assert machine.run("systemctl list-units --plain --no-legend 'jean-loup*'") == ""
