@@ -1,4 +1,4 @@
-"""The settings, and the date of the next picture. They are written each time they change."""
+"""The settings, the date of the next picture, and the last time when the machine was on."""
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ from typing import Any
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.files import write_file
-from radium226.jean_loup.app.controller.schedule import TimeLapse
+from radium226.jean_loup.app.controller.schedule import LastRun, TimeLapse
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,7 @@ class SettingsStore:
         self.settings_file_path = folder_path / "settings.json"
         self.schedule_file_path = folder_path / "schedule.json"
         self.imported_file_path = folder_path / "imported-settings.sha256"
+        self.last_run_file_path = folder_path / "last-run.json"
 
     def load(self) -> Settings:
         settings = _read_json(self.settings_file_path)
@@ -68,6 +69,18 @@ class SettingsStore:
         next_picture_at = time_lapse.next_picture_at
         content = {"nextPictureAt": format_date(next_picture_at) if next_picture_at else None}
         write_file(self.schedule_file_path, _format_json(content))
+
+    def load_last_run(self) -> LastRun | None:
+        """Return None the first time, or when it can't be read."""
+        try:
+            last_run = _read_json(self.last_run_file_path)
+            return LastRun(parse_date(last_run["onAt"]), last_run["startedByAlarm"])
+        except OSError, ValueError, KeyError, TypeError:
+            return None
+
+    def save_last_run(self, last_run: LastRun) -> None:
+        content = {"onAt": format_date(last_run.on_at), "startedByAlarm": last_run.started_by_alarm}
+        write_file(self.last_run_file_path, _format_json(content))
 
     def read_first_settings(self, file_path: Path) -> Settings | None:
         """Return the settings of the settings partition, or None when they are missing or were already imported.

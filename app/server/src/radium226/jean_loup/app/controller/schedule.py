@@ -42,15 +42,28 @@ def first_date_after(now: datetime, date: datetime, interval: timedelta) -> date
     return date + ((now - date) // interval + 1) * interval
 
 
-def was_started_by_alarm(now: datetime, alarm_time: time | None) -> bool:
-    """Return whether the alarm of the PiSugar started the machine, or somebody did.
+@dataclass(frozen=True)
+class LastRun:
+    """The last time when the machine was on, as far as it knows."""
 
-    The alarm has no date: it's the same time every day.
-    """
+    on_at: datetime
+    started_by_alarm: bool  # And it has not powered off since
+
+
+def was_started_by_alarm(now: datetime, alarm_time: time | None, last_run: LastRun | None = None) -> bool:
+    """Return whether the alarm of the PiSugar started the machine, or somebody did."""
     if alarm_time is None:
         return False
-    latest_date = now + CLOCK_TOLERANCE
-    last_alarm_at = datetime.combine(latest_date.date(), alarm_time, tzinfo=now.tzinfo)
-    if last_alarm_at > latest_date:
-        last_alarm_at -= timedelta(days=1)
-    return now - last_alarm_at < LONGEST_BOOT
+    last_alarm_at = last_alarm_before(now + CLOCK_TOLERANCE, alarm_time)
+    if now - last_alarm_at >= LONGEST_BOOT:
+        return False
+    if last_run is None or last_run.on_at > now:
+        return True  # Otherwise, its battery could soon be empty
+    # If it was already on, the alarm has not started it. Unless it has crashed since
+    return last_run.on_at < last_alarm_at or last_run.started_by_alarm
+
+
+def last_alarm_before(date: datetime, alarm_time: time) -> datetime:
+    """Return when the alarm has rung for the last time. It has no date: it's the same time every day."""
+    last_alarm_at = datetime.combine(date.date(), alarm_time, tzinfo=date.tzinfo)
+    return last_alarm_at if last_alarm_at <= date else last_alarm_at - timedelta(days=1)

@@ -51,14 +51,14 @@ command ─┘                 ├─> wifi-hotspot
 
 ## What it does
 
-When the machine starts, the controller compares the time with the alarm of the PiSugar. If it was less than 10 minutes ago, the alarm has started the machine. Otherwise, somebody has. Then:
+When the machine starts, the controller compares the time with the alarm of the PiSugar. If it was less than 10 minutes ago, and the machine was off at this time, the alarm has started it. Otherwise, somebody has. Then:
 
 1. If a picture is due, even very late, it saves the date of the next one and sets the alarm. Only then, it takes the picture
 2. If the alarm has started the machine, it powers off, even if the camera has failed
 3. If somebody has, it stays on, turns on the Wi-Fi hotspot and the Wi-Fi client if they are enabled, and takes the next pictures when their time comes
 
 * If several pictures were missed, only one is taken
-* If the PiSugar doesn't respond, the machine never powers off by itself: nothing would start it again
+* If the PiSugar still doesn't respond after 15 seconds, the machine never powers off by itself: nothing would start it again
 * The alarm has no date. When the interval is longer than a day, the machine also starts on the days without any picture, and powers off at once
 * The machine only powers off by itself 10 seconds after the end of the boot, so that an upgrade is confirmed before
 * The power is cut by the PiSugar at the very end, once the disks are read-only: see [`cut-power.shutdown`](./server/systemd/cut-power.shutdown)
@@ -96,6 +96,7 @@ With the hotspot, the website is at `http://jean-loup.local`, or `http://10.42.0
 They are in `/data/app`, which survives the upgrades:
 
 * `settings.json`: the settings, with the date of the next picture
+* `last-run.json`: the last time when the machine was on. It's saved every 5 minutes, and as soon as the time of the alarm has passed
 * `pictures/` and `thumbnails/`: named with their UTC time. Nothing is ever deleted: when there are less than 100 MB left, the pictures stop, and the website says it
 * `videos/`: the last video, which is only made again after a new picture
 

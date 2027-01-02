@@ -1,6 +1,7 @@
 """What the machine does, and when. It's the only place which knows all the other services."""
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -13,6 +14,7 @@ from radium226.jean_loup.app.controller.clients import (
     Camera,
     Device,
     PiSugar,
+    PiSugarStatus,
     ServiceFailedError,
     System,
     WifiClient,
@@ -21,7 +23,13 @@ from radium226.jean_loup.app.controller.clients import (
 )
 from radium226.jean_loup.app.controller.networks import Networks
 from radium226.jean_loup.app.controller.pictures import DiskFullError, Intent, Picture, Pictures
-from radium226.jean_loup.app.controller.schedule import TimeLapse, first_date_after, was_started_by_alarm
+from radium226.jean_loup.app.controller.schedule import (
+    LastRun,
+    TimeLapse,
+    first_date_after,
+    last_alarm_before,
+    was_started_by_alarm,
+)
 from radium226.jean_loup.app.controller.settings import NetworkSettings, Settings, SettingsStore
 from radium226.jean_loup.app.controller.system_clock import SystemClock
 from radium226.jean_loup.app.controller.video import Videos
@@ -33,6 +41,13 @@ LONGEST_INTERVAL = timedelta(days=365)
 
 LONGEST_SLEEP = 30  # In seconds: the clock can be changed in the meantime
 CLOCK_PERIOD = timedelta(hours=1)
+# In seconds. The PiSugar sometimes doesn't respond just after the start
+PISUGAR_START_TIMEOUT = 15
+PISUGAR_RETRY_DELAY = 1
+
+# When the machine saves that it's on. Not more often, to spare the SD card
+LAST_RUN_PERIOD = timedelta(minutes=5)
+
 BUTTON_RETRY_DELAY = 30  # In seconds, when the PiSugar doesn't respond
 
 # After an upgrade, the system is only confirmed once it's completely started. If the machine was powered off
@@ -86,6 +101,7 @@ class Controller:
         self.clock_saved_at: datetime | None = None
         self.saved_alarm: datetime | None = None
         self.is_alarm_saved = False
+        self.last_run_saved_at: datetime | None = None
         self.schedule_changed = Event()
 
     # At the start
@@ -94,6 +110,7 @@ class Controller:
         """Do what depends on who started the machine, then run in the background."""
         self.settings = self._load_settings()
         self.powers_off_by_itself = self._read_pisugar()
+        self._save_last_run(started_by_alarm=self.powers_off_by_itself)
         self._plan_first_picture()
         if self.powers_off_by_itself:
             logger.info("The alarm has started the machine: it will power off")
@@ -133,7 +150,7 @@ class Controller:
     def _read_pisugar(self) -> bool:
         """Take the time of the PiSugar, and return whether its alarm has started the machine."""
         try:
-            status = self.services.pisugar.get_status()
+            status = self._wait_for_pisugar()
         except ServiceFailedError as error:
             # Nothing could start the machine again, so it has to stay on
             logger.warning("The PiSugar doesn't respond: %s", error)
@@ -142,7 +159,18 @@ class Controller:
         if not self.services.clock.is_synchronized() and status.now > now():
             logger.info("The time is the one of the PiSugar: %s", format_date(status.now))
             self.services.clock.set(status.now)
-        return was_started_by_alarm(now(), status.alarm_time)
+        return was_started_by_alarm(now(), status.alarm_time, self.store.load_last_run())
+
+    def _wait_for_pisugar(self) -> PiSugarStatus:
+        end = time.monotonic() + PISUGAR_START_TIMEOUT
+        while True:
+            try:
+                return self.services.pisugar.get_status()
+            except ServiceFailedError as error:
+                if time.monotonic() >= end:
+                    raise
+                logger.info("The PiSugar doesn't respond yet: %s", error)
+            time.sleep(PISUGAR_RETRY_DELAY)
 
     # In the background
 
@@ -157,6 +185,7 @@ class Controller:
 
     def do_what_is_due(self) -> None:
         self._save_clock()
+        self._follow_last_run()
         with self.settings_lock:
             time_lapse = self.settings.time_lapse
             is_picture_due = time_lapse.is_picture_due(now())
@@ -188,9 +217,28 @@ class Controller:
                 return  # The next time
             if self.schedule_changed.wait(UPGRADE_CONFIRMATION_DELAY):
                 return
+            self._save_last_run(started_by_alarm=False)
             self.services.system.power_off()
         except ServiceFailedError as error:
             logger.warning("The machine can't be powered off: %s", error)
+
+    def _follow_last_run(self) -> None:
+        """Save from time to time that the machine is on, and as soon as its alarm rings for nothing."""
+        saved_at, next_picture_at = self.last_run_saved_at, self.settings.time_lapse.next_picture_at
+        is_saved = saved_at is not None and timedelta(0) <= now() - saved_at < LAST_RUN_PERIOD
+        if is_saved and next_picture_at is not None:
+            is_saved = saved_at >= last_alarm_before(now(), next_picture_at.time())
+        if not is_saved:
+            self._save_last_run(started_by_alarm=self.powers_off_by_itself)
+
+    def _save_last_run(self, *, started_by_alarm: bool) -> None:
+        on_at = now()
+        try:
+            self.store.save_last_run(LastRun(on_at, started_by_alarm))
+        except OSError as error:
+            logger.warning("The last run can't be saved: %s", error)
+        else:
+            self.last_run_saved_at = on_at
 
     def _save_clock(self) -> None:
         """Give the time of the network to the PiSugar, which then has it when there is no network."""
@@ -324,6 +372,7 @@ class Controller:
 
     def power_off(self) -> None:
         self._set_alarm()
+        self._save_last_run(started_by_alarm=False)
         self.services.system.power_off()
 
     def _change_time_lapse(self, time_lapse: TimeLapse) -> None:

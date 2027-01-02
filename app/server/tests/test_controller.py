@@ -20,6 +20,7 @@ from radium226.jean_loup.app.controller import controller as controller_module
 from radium226.jean_loup.app.controller.clients import (
     Camera,
     PiSugar,
+    PiSugarStatus,
     ServiceFailedError,
     System,
     WifiClient,
@@ -143,6 +144,8 @@ def test_an_interval_of_25_hours(machine: Machine) -> None:
     assert controller.settings.time_lapse.next_picture_at == now + timedelta(hours=25)
 
     # The next day, the alarm rings but nothing is due
+    last_run = {"onAt": format_date(now - DAY), "startedByAlarm": False}
+    (machine.folder_path / "last-run.json").write_text(json.dumps(last_run))
     machine.plan(next_picture_at=now + DAY, alarm_at=now, intervalInMinutes=25 * 60)
     controller = machine.boot()
     assert len(controller.pictures.list_all()) == 1
@@ -170,7 +173,8 @@ def test_the_machine_stays_on_when_the_pisugar_does_not_respond(machine: Machine
     now = datetime.now(UTC)
     machine.plan(next_picture_at=now, alarm_at=now)
     (machine.state_folder_path / "registers.json").unlink()
-    controller = machine.boot()
+    with patch.object(controller_module, "PISUGAR_START_TIMEOUT", 0):
+        controller = machine.boot()
     assert len(controller.pictures.list_all()) == 1
     assert not is_powered_off(controller)
     assert controller.get_status().battery_percentage is None
@@ -180,7 +184,8 @@ def test_the_clock_is_saved_as_soon_as_the_pisugar_responds(machine: Machine) ->
     registers_file_path = machine.state_folder_path / "registers.json"
     registers = registers_file_path.read_text()
     registers_file_path.unlink()
-    controller = machine.boot()
+    with patch.object(controller_module, "PISUGAR_START_TIMEOUT", 0):
+        controller = machine.boot()
 
     registers_file_path.write_text(registers)
     machine.pisugar.write_clock(datetime.now(UTC) - DAY)
@@ -210,6 +215,65 @@ def test_the_gesture_which_turns_the_machine_on_is_ignored(
         # The next one counts
         press_button(machine.pisugar.device, 3)
         wait_until(lambda: controller.GetTimeLapse()["timeLapse"]["enabled"])
+
+
+def test_the_pisugar_can_respond_late(machine: Machine) -> None:
+    alarm_at = datetime.now(UTC).replace(microsecond=0)
+    machine.plan(next_picture_at=alarm_at, alarm_at=alarm_at)
+    get_status = PiSugar.get_status
+    errors = iter([ServiceFailedError("NotResponding", "Remote I/O error")] * 2)
+
+    def get_status_late(pisugar: PiSugar) -> PiSugarStatus:
+        if (error := next(errors, None)) is not None:
+            raise error
+        return get_status(pisugar)
+
+    with (
+        patch.object(PiSugar, "get_status", get_status_late),
+        patch.object(controller_module, "PISUGAR_RETRY_DELAY", 0),
+    ):
+        controller = machine.boot()
+    assert is_powered_off(controller)
+
+
+def test_a_reboot_just_after_the_start_of_the_time_lapse(machine: Machine) -> None:
+    controller = machine.boot()
+    controller.handle_gesture("long_tap")
+    controller.do_what_is_due()
+    controller = machine.boot()
+    assert not is_powered_off(controller)
+    assert machine.is_wifi_hotspot_on is controller.settings.wifi_hotspot.enabled
+
+
+def test_a_reboot_just_after_a_picture(machine: Machine) -> None:
+    # Somebody has started the machine, and the alarm rings for nothing
+    now = datetime.now(UTC).replace(microsecond=0)
+    machine.plan(next_picture_at=now + timedelta(hours=5), alarm_at=now + timedelta(hours=5))
+    controller = machine.boot()
+    controller.set_time_lapse(enabled=True, interval=DAY, first_picture_at=now + timedelta(seconds=2))
+    time.sleep(2)
+    controller.do_what_is_due()
+    assert len(controller.pictures.list_all()) == 1
+    assert not is_powered_off(machine.boot())
+
+
+def test_the_alarm_starts_the_machine_several_times(machine: Machine) -> None:
+    for delay in (3, 2, 1):
+        alarm_at = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=delay)
+        machine.plan(next_picture_at=alarm_at, alarm_at=alarm_at)
+        # It was off when the alarm rang
+        last_run = {"onAt": format_date(alarm_at - timedelta(minutes=4)), "startedByAlarm": False}
+        (machine.folder_path / "last-run.json").write_text(json.dumps(last_run))
+        assert is_powered_off(machine.boot())
+    # It remembers that it has powered off
+    assert not json.loads((machine.folder_path / "last-run.json").read_text())["startedByAlarm"]
+
+
+def test_an_unreadable_last_run_is_ignored(machine: Machine) -> None:
+    alarm_at = datetime.now(UTC).replace(microsecond=0)
+    machine.plan(next_picture_at=alarm_at, alarm_at=alarm_at)
+    (machine.folder_path / "last-run.json").write_text("{")
+    assert is_powered_off(machine.boot())
 
 
 def test_the_button(machine: Machine) -> None:

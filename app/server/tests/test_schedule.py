@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from radium226.jean_loup.app.controller.schedule import TimeLapse, was_started_by_alarm
+from radium226.jean_loup.app.controller.schedule import LastRun, TimeLapse, was_started_by_alarm
 
 NOON = datetime(2026, 6, 15, 12, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -32,6 +32,28 @@ def test_the_alarm_can_ring_before_midnight() -> None:
 
 def test_somebody_starts_the_machine_when_there_is_no_alarm() -> None:
     assert not was_started_by_alarm(NOON, None)
+
+
+@pytest.mark.parametrize(
+    ("on_at", "started_by_alarm", "expected"),
+    [
+        (NOON - DAY, False, True),
+        (NOON - 4 * MINUTE, True, True),
+        (NOON, False, False),  # The time-lapse has just been started, so the alarm will only ring the next day
+        (NOON + MINUTE, False, False),  # It was already on
+        (NOON + MINUTE, True, True),  # It has crashed
+        (NOON + DAY, False, True),  # Its clock was wrong
+    ],
+)
+def test_the_alarm_only_starts_a_machine_which_is_off(
+    on_at: datetime,
+    started_by_alarm: bool,  # noqa: FBT001
+    expected: bool,  # noqa: FBT001
+) -> None:
+    last_run = LastRun(on_at, started_by_alarm)
+    assert was_started_by_alarm(NOON + 5 * MINUTE, NOON.time(), last_run) is expected
+    # Much later, it never is
+    assert not was_started_by_alarm(NOON + 20 * MINUTE, NOON.time(), last_run)
 
 
 def test_a_late_picture_is_still_due() -> None:
