@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Check the case, and export the files to print"
+
+set -euEo pipefail
+
+main()
+{
+    if ! command -v "freecadcmd" >"/dev/null"; then
+        echo "FreeCAD is missing: see README.md" >&2
+        return 1
+    fi
+    freecadcmd "./export.py"
+}
+
+main "${@}"

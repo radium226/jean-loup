@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Remove what build created"
+
+exec rm -Rf "./build"

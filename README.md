@@ -18,6 +18,7 @@ The previous versions are in the `legacy/<date>-<name>` branches.
 ## Projects
 
 * [`app`](./app/): the application, in Python, and its website, in TypeScript
+* [`case`](./case/): the 3D printed case, drawn with FreeCAD
 * [`packages`](./packages/): the packages of the system which Arch Linux ARM doesn't have
 * [`system`](./system/): the Arch Linux ARM system which contains the application
 
@@ -25,7 +26,7 @@ Each project has its own `README.md`, `mise.toml`, and `build` and `clean` tasks
 
 1. Create its folder with these files
 2. Add it to `config_roots` in the root [`mise.toml`](./mise.toml)
-3. Add its tasks to the `depends` of the root [`build`](./mise/tasks/build) and [`clean`](./mise/tasks/clean)
+3. Add its tasks to the `depends` of the root [`build`](./mise/tasks/build) and [`clean`](./mise/tasks/clean). `case` is not in `build`, as only it needs FreeCAD
 4. Add it to the list above
 
 ## Getting started

@@ -2,6 +2,8 @@
 /app/server/dist/
 /app/server/src/radium226/jean_loup/app/website/static/
 /app/ui/node_modules/
+/case/build/
+/case/*.FCStd1
 /packages/build/
 /system/build/
 

@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 #MISE description="Clean all the projects"
-#MISE depends=["//app:clean", "//packages:clean", "//system:clean"]
+#MISE depends=["//app:clean", "//case:clean", "//packages:clean", "//system:clean"]
