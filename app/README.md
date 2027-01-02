@@ -79,6 +79,8 @@ The LEDs of the PiSugar normally show its battery. After a press on a button, th
 | Power button | The two in the middle blink while the machine powers off |
 | Any of them, when it has failed | All of them blink quickly, 5 times |
 
+The green LED of the Raspberry Pi itself is dimmed to 10 %, and no longer shows when the SD card is used, except during the first seconds of the start. To change it until the next reboot, write in `/sys/class/leds/ACT/trigger`: `none` turns it off, and `actpwr` is the normal behaviour.
+
 ## Wi-Fi hotspot and Wi-Fi client
 
 The *hotspot* creates a network, and the *client* joins one, like the one of a house. Both have the same settings and the same methods, and they can be on at the same time:

@@ -4,3 +4,5 @@ SUBSYSTEM=="i2c-dev", GROUP="jean-loup-pisugar", MODE="0660"
 SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"
 # The camera can be plugged while the machine is on: its service tells the driver to look for it again
 ACTION=="add", SUBSYSTEM=="drivers", KERNEL=="imx219", RUN+="/usr/bin/chgrp jean-loup-camera /sys%p/bind", RUN+="/usr/bin/chmod 220 /sys%p/bind"
+# The LED of the Raspberry Pi is dimmed to 10 %: it's on for 1 ms, then off for 9 ms. Not on "change", which each of these writes creates
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="ACT", IMPORT{builtin}="kmod load ledtrig-pattern", ATTR{trigger}="pattern", ATTR{hr_pattern}="1 1 1 0 0 9 0 0"
