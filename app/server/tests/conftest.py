@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from radium226.jean_loup.app.common.varlink import connect, socket_path
+from radium226.jean_loup.app.common.varlink import connect
 
 StartService = Callable[..., subprocess.Popen[bytes]]
 
@@ -41,16 +41,22 @@ def start_service(sockets_folder: None) -> Iterator[StartService]:  # noqa: ARG0
             cwd=Path(__file__).parent,
         )
         processes.append(process)
-        wait_until(lambda: socket_path(service_name).exists() or process.poll() is not None)
+        wait_until(lambda: answers(service_name) or process.poll() is not None)
         assert process.poll() is None, f"{service_name} has stopped"
-        with connect(service_name, timeout=10):
-            pass  # It answers
         return process
 
     yield start
     for process in processes:
         process.terminate()
         process.wait(timeout=10)
+
+
+def answers(service_name: str) -> bool:
+    try:
+        with connect(service_name, timeout=10):
+            return True
+    except FileNotFoundError, ConnectionRefusedError:
+        return False  # The socket is created just before the service listens to it
 
 
 def wait_until(condition: Callable[[], object], timeout: float = 10) -> None:
