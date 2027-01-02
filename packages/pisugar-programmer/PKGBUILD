@@ -1,0 +1,18 @@
+# The official program which writes the firmware of the PiSugar 3. It's already compiled, and static.
+
+pkgname=pisugar-programmer
+pkgver=2.4.5
+pkgrel=1
+pkgdesc="Writes the firmware of a PiSugar 3"
+arch=(aarch64)
+url="https://github.com/PiSugar/pisugar-power-manager-rs"
+license=(GPL-3.0-only)
+options=(!strip)
+
+source=("${pkgname}-${pkgver}::${url}/releases/download/${pkgname}-v${pkgver}/${pkgname}-${pkgver}-aarch64-unknown-linux-musl")
+sha256sums=(84c063cb46d4475c975622a1bcd4caed7c4f4f43a4dd169dfb74e623cc3a1e84)
+
+package()
+{
+    install -D -m 755 "${pkgname}-${pkgver}" "${pkgdir}/usr/bin/${pkgname}"
+}

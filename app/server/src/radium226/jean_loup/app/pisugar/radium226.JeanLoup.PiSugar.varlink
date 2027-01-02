@@ -23,4 +23,19 @@ method WatchButton() -> (button: Button)
 # Show on the LEDs what has been done with a button. It doesn't wait for the end
 method ShowSignal(signal: (seen, done, started, stopped, powering_off, failed)) -> ()
 
+# There is no installed version when an update was interrupted, and no available one when its package isn't installed.
+# During an update, there is only its progress, in percent
+method GetFirmware() -> (
+  installedVersion: ?string,
+  availableVersion: ?string,
+  isPluggedIn: bool,
+  updateProgress: ?int
+)
+
+# Replace the firmware with the available one, without checking anything. It takes some minutes, goes on when the caller
+# leaves, and makes all the other methods fail in the meantime
+method UpdateFirmware() -> (installedVersion: string)
+
 error NotResponding(reason: string)
+
+error UpdateFailed(reason: string)

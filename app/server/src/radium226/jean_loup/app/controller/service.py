@@ -11,6 +11,7 @@ from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPa
 from radium226.jean_loup.app.controller.clients import Device, ServiceFailedError
 from radium226.jean_loup.app.controller.controller import (
     Controller,
+    FirmwareUpdateRefusedError,
     InvalidTimeLapseError,
     NoPictureError,
 )
@@ -126,6 +127,22 @@ class ControllerService:
         self.controller.handle_ssh_session(user=user, address=address, is_connected=isConnected)
         return {}
 
+    def GetPisugarFirmware(self) -> Reply:
+        with _errors_of_interface("PisugarFailed"):
+            firmware = self.controller.get_firmware()
+        return {
+            "installedVersion": firmware.installed_version,
+            "availableVersion": firmware.available_version,
+            "isUpdating": self.controller.is_updating_firmware,
+            "updateProgress": firmware.update_progress,
+            "failure": self.controller.firmware_failure,
+        }
+
+    def UpdatePisugarFirmware(self, _request: socket.socket) -> Reply:
+        with _errors_of_interface("PisugarFailed"):
+            self.controller.update_firmware(find_source(_request))
+        return {}
+
     def ListEvents(self, limit: int, before: int | None) -> Reply:
         return {"events": [_format_event(event) for event in self.controller.events.list_latest(limit, before)]}
 
@@ -152,6 +169,8 @@ def _errors_of_interface(name_of_service_failure: str = "") -> Generator[None]:
         raise ServiceError(SERVICE_NAME, "InvalidName") from error
     except InvalidPasswordError as error:
         raise ServiceError(SERVICE_NAME, "InvalidPassword") from error
+    except FirmwareUpdateRefusedError as error:
+        raise ServiceError(SERVICE_NAME, "FirmwareUpdateRefused", reason=str(error)) from error
     except InvalidTimeLapseError as error:
         raise ServiceError(SERVICE_NAME, "InvalidTimeLapse", reason=str(error)) from error
     except VideoFailedError as error:

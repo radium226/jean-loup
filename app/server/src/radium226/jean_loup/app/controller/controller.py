@@ -13,6 +13,7 @@ from radium226.jean_loup.app.common.wifi_card import InvalidNameError, InvalidPa
 from radium226.jean_loup.app.controller.clients import (
     Camera,
     Device,
+    Firmware,
     PiSugar,
     PiSugarStatus,
     ServiceFailedError,
@@ -59,8 +60,16 @@ BUTTON_RETRY_DELAY = 30  # In seconds, when the PiSugar doesn't respond
 UPGRADE_CONFIRMATION_DELAY = 10  # In seconds
 
 
+# To update the firmware of the PiSugar. It also needs the charger, as it must not stop in the middle
+LOWEST_BATTERY_PERCENTAGE = 50
+
+
 class InvalidTimeLapseError(Exception):
     pass
+
+
+class FirmwareUpdateRefusedError(Exception):
+    """Its text is one of the reasons of the interface."""
 
 
 class NoPictureError(Exception):
@@ -113,8 +122,11 @@ class Controller:
         self.is_pisugar_failing = False
         self.is_upgrade_followed = False
         self.are_settings_imported = False
+        self.power_lock = RLock()
         self.is_powering_off = False
         self.power_off_source: Source | None = None
+        self.is_updating_firmware = False
+        self.firmware_failure: str | None = None
 
     # At the start
 
@@ -229,6 +241,8 @@ class Controller:
             self.schedule_changed.wait(self._sleep_duration())
 
     def do_what_is_due(self) -> None:
+        if self.is_updating_firmware:
+            return  # A picture which is missed will be taken just after
         self._save_clock()
         self._follow_last_run()
         self._follow_upgrade()
@@ -268,8 +282,11 @@ class Controller:
             logger.warning("The machine can't be powered off: %s", error)
 
     def _power_off(self, source: Source) -> None:
+        with self.power_lock:
+            if self.is_updating_firmware:
+                raise ServiceFailedError("UpdatingFirmware", "The firmware of the PiSugar is being updated")
+            self.is_powering_off, self.power_off_source = True, source  # The call doesn't always end
         self._save_last_run(started_by_alarm=False)
-        self.is_powering_off, self.power_off_source = True, source  # The service is stopped before the end of the call
         try:
             self.services.system.power_off()
         except ServiceFailedError:
@@ -505,6 +522,58 @@ class Controller:
             battery_percentage = None
         return Status(now(), battery_percentage, self.pictures.free_space, self.networks.wifi_client_status)
 
+    def get_firmware(self) -> Firmware:
+        return self.services.pisugar.get_firmware()
+
+    def update_firmware(self, source: Source) -> None:
+        """Start to replace the firmware of the PiSugar. It goes on in the background, even if the caller leaves."""
+        with self.power_lock:
+            if self.is_updating_firmware:
+                raise FirmwareUpdateRefusedError("already_updating")
+            if self.is_powering_off:
+                raise FirmwareUpdateRefusedError("powering_off")
+            self._check_firmware_update()
+            self.is_updating_firmware, self.firmware_failure = True, None
+        _run_in_background(lambda: self.install_firmware(source))
+
+    def _check_firmware_update(self) -> None:
+        firmware = self.get_firmware()
+        if firmware.available_version is None:
+            raise FirmwareUpdateRefusedError("not_available")
+        # After an upgrade, the machine may still go back to the other slot by itself
+        if self.services.system.is_booting():
+            raise FirmwareUpdateRefusedError("booting")
+        if firmware.installed_version is None:
+            return  # The last update was interrupted. The PiSugar knows nothing else, and this is how to repair it
+        if _parse_version(firmware.installed_version) >= _parse_version(firmware.available_version):
+            raise FirmwareUpdateRefusedError("already_installed")
+        if not firmware.is_plugged_in:
+            raise FirmwareUpdateRefusedError("not_plugged_in")
+        if self.services.pisugar.get_status().battery_percentage < LOWEST_BATTERY_PERCENTAGE:
+            raise FirmwareUpdateRefusedError("battery_too_low")
+
+    def install_firmware(self, source: Source) -> None:
+        logger.info("The firmware of the PiSugar is being updated")
+        try:
+            self.services.pisugar.update_firmware()
+        except ServiceFailedError as error:
+            logger.exception("The firmware of the PiSugar has not been updated")
+            self.firmware_failure = str(error)
+            self.events.add(EventKind.FIRMWARE_FAILED, source=source)
+        else:
+            logger.info("The firmware of the PiSugar has been updated")
+            self.events.add(EventKind.FIRMWARE_UPDATED, source=source)
+        # It has restarted, so it may have forgotten them. What handles its buttons also starts again by itself
+        self.is_alarm_saved = False
+        try:
+            self.services.pisugar.set_clock(now())
+        except ServiceFailedError as error:
+            logger.warning("The PiSugar doesn't have the right time: %s", error)
+        with self.settings_lock:
+            self._set_alarm()
+        self.is_updating_firmware = False
+        self.schedule_changed.set()
+
     def power_off(self, source: Source) -> None:
         self._set_alarm()
         self._power_off(source)
@@ -525,6 +594,10 @@ class Controller:
 def _check_time_lapse(interval: timedelta) -> None:
     if not SHORTEST_INTERVAL <= interval <= LONGEST_INTERVAL:
         raise InvalidTimeLapseError("The interval must be between 1 minute and 1 year")
+
+
+def _parse_version(version: str) -> tuple[int, ...]:
+    return tuple(int(number) for number in version.split("."))
 
 
 def _describe_picture_failure(error: Exception) -> str:

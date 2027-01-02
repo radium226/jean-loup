@@ -1,0 +1,27 @@
+# The firmware of the PiSugar 3. This package never writes it on the PiSugar: only `jean-loup update-pisugar-firmware` does.
+
+pkgname=pisugar-firmware
+pkgver=1.4.5 # The one of the firmware
+pkgrel=1
+pkgdesc="Firmware of the PiSugar 3, which is only installed on request"
+arch=(any)
+url="https://github.com/PiSugar/pisugar-power-manager-rs"
+depends=(pisugar-programmer)
+
+# For the two chips that a PiSugar 3 can have: the program chooses the right one
+source=(
+    "${pkgname}-${pkgver}.zip::https://cdn.pisugar.com/release/PiSugar3Firmware/combine/v${pkgver}/pisugar-3-ota.zip"
+    pisugar-firmware.hook
+)
+noextract=("${pkgname}-${pkgver}.zip")
+sha256sums=(
+    b193d57f63fb0ec64649822673564cab969469eb596d7c578391b9f0a667e83f
+    7a6730b1c404c24c38b4a4ba78ef39d0e01f1bd34c819b6cd0c7201a2f40ad4a
+)
+
+package()
+{
+    install -D -m 644 "${pkgname}-${pkgver}.zip" "${pkgdir}/usr/lib/${pkgname}/pisugar-3-ota.zip"
+    echo "${pkgver}" >"${pkgdir}/usr/lib/${pkgname}/version"
+    install -D -m 644 -t "${pkgdir}/usr/share/libalpm/hooks" pisugar-firmware.hook
+}

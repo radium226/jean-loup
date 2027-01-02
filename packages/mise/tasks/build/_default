@@ -5,6 +5,8 @@
 #MISE   "build:ffmpeg-small --cache={{usage.cache}}",
 #MISE   "build:jean-loup --cache={{usage.cache}}",
 #MISE   "build:libcamera-rpi --cache={{usage.cache}}",
+#MISE   "build:pisugar-firmware --cache={{usage.cache}}",
+#MISE   "build:pisugar-programmer --cache={{usage.cache}}",
 #MISE   "build:rpicam-apps --cache={{usage.cache}}",
 #MISE   "build:u-boot --cache={{usage.cache}}",
 #MISE ]

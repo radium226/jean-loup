@@ -1,5 +1,6 @@
 """The registers of the PiSugar 3, as described by pisugar-core/src/pisugar3.rs in the sources of its server."""
 
+import re
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, time
@@ -10,6 +11,7 @@ I2C_ADDRESS = 0x57
 
 
 class Register(IntEnum):
+    MODE = 0x01
     CONTROL = 0x02
     POWER_BUTTON = 0x03
     POWER_OFF_DELAY = 0x09
@@ -29,8 +31,13 @@ class Register(IntEnum):
     ALARM_MINUTE = 0x46
     ALARM_SECOND = 0x47
     LEDS = 0xE0
+    FIRMWARE_VERSION = 0xE2  # And the next ones: it's a text which ends with 0
 
 
+LONGEST_FIRMWARE_VERSION = 14
+BOOTLOADER_MODE = 0xF0  # In MODE: it has no firmware, because its update was interrupted
+
+PLUGGED_IN = 0b1000_0000  # In CONTROL: the charger
 OUTPUT_ENABLED = 0b0010_0000  # In CONTROL: the power of the machine
 POWER_OFF_REQUESTS_ENABLED = 0b0001_0000  # In POWER_BUTTON: it asks, instead of cutting the power
 POWER_OFF_REQUESTED = 0b0000_1000
@@ -69,6 +76,27 @@ class PiSugar3:
     @property
     def battery_percentage(self) -> int:
         return self.device.read(Register.BATTERY_PERCENTAGE)
+
+    @property
+    def is_plugged_in(self) -> bool:
+        return bool(self.device.read(Register.CONTROL) & PLUGGED_IN)
+
+    @property
+    def firmware_version(self) -> str | None:
+        """Return None when the last update of the firmware was interrupted."""
+        if self.device.read(Register.MODE) == BOOTLOADER_MODE:
+            return None
+        version = ""
+        for index in range(LONGEST_FIRMWARE_VERSION):
+            character = self.device.read(Register.FIRMWARE_VERSION + index)
+            if character == 0:
+                break
+            version += chr(character)
+        # The real one starts with "v", unlike the name of its file
+        match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", version)
+        if match is None:
+            raise ValueError(f"Impossible version of the firmware: {version!r}")
+        return match[1]
 
     def read_clock(self) -> datetime:
         for _ in range(CLOCK_ATTEMPT_COUNT - 1):

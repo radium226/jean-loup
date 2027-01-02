@@ -47,6 +47,8 @@ const ICONS: Record<EventKind, LucideIcon> = {
   system_upgraded: CircleArrowUp,
   upgrade_cancelled: TriangleAlert,
   pisugar_failed: TriangleAlert,
+  firmware_updated: CircleArrowUp,
+  firmware_failed: TriangleAlert,
 }
 
 export default function HistoryPage() {

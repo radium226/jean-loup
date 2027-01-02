@@ -12,8 +12,10 @@ from pathlib import Path
 
 from radium226.jean_loup.app import pisugar
 from radium226.jean_loup.app.common.varlink import serve
-from radium226.jean_loup.app.pisugar.pisugar3 import WRITE_ALLOWED, PiSugar3, Register
+from radium226.jean_loup.app.pisugar.pisugar3 import PLUGGED_IN, WRITE_ALLOWED, PiSugar3, Register
 from radium226.jean_loup.app.pisugar.service import SERVICE_NAME, PiSugarService
+
+FIRMWARE_VERSION = "v1.3.4"
 
 
 class FakeDevice:
@@ -39,7 +41,9 @@ class FakeDevice:
 
 def create_fake_pisugar(folder_path: Path, battery_percentage: int = 87) -> PiSugar3:
     file_path = folder_path / "registers.json"
-    file_path.write_text(json.dumps({str(int(Register.BATTERY_PERCENTAGE)): battery_percentage}))
+    version = {Register.FIRMWARE_VERSION + index: ord(character) for index, character in enumerate(FIRMWARE_VERSION)}
+    registers = {Register.CONTROL: PLUGGED_IN, Register.BATTERY_PERCENTAGE: battery_percentage, **version}
+    file_path.write_text(json.dumps({str(int(register)): value for register, value in registers.items()}))
     fake_pisugar = PiSugar3(FakeDevice(file_path))
     fake_pisugar.write_clock(datetime.now(UTC))
     return fake_pisugar

@@ -7,6 +7,7 @@ import Button from '../components/Button'
 import Card from '../components/Card'
 import Dialog from '../components/Dialog'
 import { Field, Input, Switch } from '../components/Fields'
+import FirmwareCard from '../components/FirmwareCard'
 import LogsCard from '../components/LogsCard'
 import Message from '../components/Message'
 import Spinner from '../components/Spinner'
@@ -31,6 +32,7 @@ export default function SettingsPage() {
           <WifiClientCard wifiClient={wifiClient.data} isWifiHotspotEnabled={wifiHotspot.data.enabled} />
         </>
       )}
+      <FirmwareCard />
       <LogsCard />
       <PowerOff />
     </div>

@@ -11,6 +11,7 @@ from radium226.jean_loup.app.pisugar.smbus import I2CDevice
 REGISTERS_FILE_PATH = Path("/data/simulated-pisugar")
 REGISTER_COUNT = 256
 BATTERY_PERCENTAGE = 87
+FIRMWARE_VERSION = "v1.3.4"
 
 
 def main(action: str) -> None:
@@ -24,6 +25,8 @@ def main(action: str) -> None:
             for register, value in enumerate(REGISTERS_FILE_PATH.read_bytes()):
                 device.write(register, value)
         device.write(Register.BATTERY_PERCENTAGE, BATTERY_PERCENTAGE)
+        for index, character in enumerate(FIRMWARE_VERSION):
+            device.write(Register.FIRMWARE_VERSION + index, ord(character))
         # Its clock continues when the machine is off
         PiSugar3(device).write_clock(datetime.now(UTC))
 

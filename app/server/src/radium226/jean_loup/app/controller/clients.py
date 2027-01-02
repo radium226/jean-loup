@@ -49,8 +49,19 @@ class PiSugarStatus:
     alarm_time: time | None
 
 
+@dataclass(frozen=True)
+class Firmware:
+    """The one of the PiSugar."""
+
+    installed_version: str | None = None  # None when an update was interrupted
+    available_version: str | None = None
+    is_plugged_in: bool = False
+    update_progress: int | None = None  # Only during an update
+
+
 class PiSugar:
     TIMEOUT = 10
+    FIRMWARE_TIMEOUT = 15 * 60  # Usually 1 or 2 minutes
 
     def get_status(self) -> PiSugarStatus:
         with _call("PiSugar", self.TIMEOUT) as pisugar:
@@ -61,6 +72,20 @@ class PiSugar:
             battery_percentage=status["batteryPercentage"],
             alarm_time=time.fromisoformat(alarm_time) if alarm_time else None,
         )
+
+    def get_firmware(self) -> Firmware:
+        with _call("PiSugar", self.TIMEOUT) as pisugar:
+            firmware = pisugar.GetFirmware()
+        return Firmware(
+            firmware.get("installedVersion"),
+            firmware.get("availableVersion"),
+            firmware["isPluggedIn"],
+            firmware.get("updateProgress"),
+        )
+
+    def update_firmware(self) -> None:
+        with _call("PiSugar", self.FIRMWARE_TIMEOUT) as pisugar:
+            pisugar.UpdateFirmware()
 
     def set_alarm(self, date: datetime | None) -> None:
         with _call("PiSugar", self.TIMEOUT) as pisugar:

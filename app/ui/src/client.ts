@@ -81,6 +81,8 @@ export type EventKind =
   | 'system_upgraded'
   | 'upgrade_cancelled'
   | 'pisugar_failed'
+  | 'firmware_updated'
+  | 'firmware_failed'
 
 // Something which has happened. What its kind doesn't say is in the other fields, when it's known
 export interface MachineEvent {
@@ -96,6 +98,14 @@ export interface MachineEvent {
   address?: string
 }
 
+export interface PisugarFirmware {
+  // None when an update was interrupted
+  installedVersion?: string
+  // None when its package isn't installed
+  availableVersion?: string
+  isUpdating: boolean
+}
+
 const MESSAGES: Record<string, string> = {
   CameraFailed: "L'appareil photo ne répond pas.",
   DiskFull: 'La carte SD est pleine : aucune photo ne peut être prise.',
@@ -106,6 +116,7 @@ const MESSAGES: Record<string, string> = {
   InvalidPassword: 'Le mot de passe doit contenir entre 8 et 63 caractères, sans accent.',
   LogsFailed: 'Les journaux ne peuvent pas être lus.',
   PowerOffFailed: "Jean-Loup n'a pas pu s'éteindre.",
+  PisugarFailed: 'Le PiSugar ne répond pas.',
   NotRunning: 'Jean-Loup est en train de démarrer. Réessayez dans un instant.',
 }
 
@@ -143,6 +154,7 @@ export const client = {
   setWifiClient: (wifiClient: NetworkChange) => call<Network>('PUT', 'wifi-client', wifiClient),
   // Without any service, the ones of all of them
   getLogs: (service?: ServiceName) => call<LogLine[]>('GET', service ? `logs?service=${service}` : 'logs'),
+  getPisugarFirmware: () => call<PisugarFirmware>('GET', 'pisugar-firmware'),
   // From the latest to the oldest, and only the ones which are before the given one
   listEvents: (before?: number) => call<MachineEvent[]>('GET', before ? `events?before=${before}` : 'events'),
   powerOff: () => call<object>('POST', 'power-off'),

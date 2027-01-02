@@ -11,7 +11,13 @@ export interface Visit {
   events: MachineEvent[]
 }
 
-const FAILURES: EventKind[] = ['stopped_unexpectedly', 'picture_failed', 'upgrade_cancelled', 'pisugar_failed']
+const FAILURES: EventKind[] = [
+  'stopped_unexpectedly',
+  'picture_failed',
+  'upgrade_cancelled',
+  'pisugar_failed',
+  'firmware_failed',
+]
 
 const REASONS = {
   no_camera: 'aucun appareil photo',
@@ -70,6 +76,10 @@ export function describeEvent(event: MachineEvent): string {
       return "La mise à jour a échoué : l'ancien système est toujours là"
     case 'pisugar_failed':
       return 'Le PiSugar ne répond pas'
+    case 'firmware_updated':
+      return 'PiSugar mis à jour'
+    case 'firmware_failed':
+      return 'La mise à jour du PiSugar a échoué'
   }
 }
 

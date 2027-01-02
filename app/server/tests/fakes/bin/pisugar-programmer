@@ -1,0 +1,41 @@
+#!/usr/bin/env python
+"""Writes the same lines as the real one, and changes the version in the file of the fake PiSugar.
+
+The variables of the environment choose its file, and how it fails.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+VERSION_REGISTER = 0xE2
+
+registers_file_path = Path(os.environ["JEAN_LOUP_FAKE_PISUGAR"])
+behaviour_file_path = registers_file_path.with_name("programmer")
+behaviour = behaviour_file_path.read_text() if behaviour_file_path.exists() else ""
+registers_file_path.with_name("programmer-arguments").write_text(" ".join(sys.argv[1:]))
+
+print("[INFO  pisugar_programmer] Waiting for PiSugar bootloader (0s, 1 probes)", file=sys.stderr, flush=True)
+if behaviour == "stuck":
+    time.sleep(60)
+# The service must not depend on this line
+if behaviour != "slow":
+    print("[INFO  pisugar_programmer] Detected something after 12 probes", file=sys.stderr, flush=True)
+for count in range(1, 5):
+    print(f"[INFO  pisugar_programmer] Accepted {512 * count}/2048 bytes", file=sys.stderr, flush=True)
+    if behaviour == "slow":
+        print("[INFO  pisugar_programmer] Waiting for PiSugar bootloader (0s, 1 probes)", file=sys.stderr, flush=True)
+    while behaviour == "slow" and behaviour_file_path.exists():
+        time.sleep(0.05)
+    if behaviour == "broken":
+        sys.exit("Upgrade stopped: Refused: MCU reported a Flash write error")
+registers = json.loads(registers_file_path.read_text())
+version = "v" + Path(sys.argv[-1]).with_name("version").read_text().strip()
+registers |= {str(VERSION_REGISTER + index): ord(character) for index, character in enumerate(version)}
+registers["64"] = 0  # The alarm is forgotten
+part_file_path = registers_file_path.with_name("registers.new")
+part_file_path.write_text(json.dumps(registers))
+part_file_path.replace(registers_file_path)
+print("Upgrade verified: fm33lc0x mode 0x0f, valid platform identity.")

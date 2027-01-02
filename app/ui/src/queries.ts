@@ -32,6 +32,11 @@ export const wifiHotspotDevicesQuery = queryOptions({
 export const logsQuery = (service?: ServiceName) =>
   queryOptions({ queryKey: ['logs', service], queryFn: () => client.getLogs(service), refetchInterval: 5_000 })
 
+export const pisugarFirmwareQuery = queryOptions({
+  queryKey: ['pisugar-firmware'],
+  queryFn: client.getPisugarFirmware,
+})
+
 // The same as in website/api.py
 const EVENTS_PER_PAGE = 200
 

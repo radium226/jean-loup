@@ -81,6 +81,25 @@ The LEDs of the PiSugar normally show its battery. After a press on a button, th
 
 The green LED of the Raspberry Pi itself is dimmed to 10 %, and no longer shows when the SD card is used, except during the first seconds of the start. To change it until the next reboot, write in `/sys/class/leds/ACT/trigger`: `none` turns it off, and `actpwr` is the normal behaviour.
 
+### Firmware of the PiSugar
+
+The PiSugar has its own program, its firmware. A new one is in the `pisugar-firmware` package, but it's only installed when somebody asks for it: neither the packages, nor `upgrade-system`, `update-inplace` or a start do it.
+
+```bash
+jean-loup pisugar-firmware        # Shows the installed version and the available one. The settings page does it too
+jean-loup update-pisugar-firmware # Installs the available one
+```
+
+> [!WARNING]
+> It has never been tried on a real PiSugar with this application. Two things are not known: whether the PiSugar cuts the power of the Raspberry Pi when it restarts, and whether the alarm, the buttons and the power off still work with the new version. The old one can't be installed again, because PiSugar doesn't publish it. So stay near the machine, and don't do it on one which has to work.
+
+* It's refused when the installed version is the same or newer, when the charger isn't plugged in, when the battery is below 50 %, or during the start
+* In the meantime, the machine takes no picture for the time-lapse and refuses to power off from the website, the command, the buttons or the time-lapse. But `systemctl poweroff` still works: don't use it
+* The PiSugar service runs `pisugar-programmer`, the official program, and refuses everything else until the end. If the PiSugar doesn't restart after one minute, the service gives up, and nothing has been written. After that, it never stops the program
+* Then the controller gives the time and the alarm back to the PiSugar
+
+If the update is interrupted, the PiSugar has no firmware anymore, but it can still receive one: `jean-loup pisugar-firmware` says it, and `update-pisugar-firmware` repairs it, without checking the charger and the battery, which are unknown. If the PiSugar doesn't respond at all, press its reset button, then try again. Nobody has tried either of them yet, nor whether a PiSugar without any firmware still powers the Raspberry Pi.
+
 ## History
 
 The history page of the website, and `jean-loup list-events`, show what the machine has done while nobody was looking: when it was powered on and off, each picture, each change of the settings, the upgrades, the failures, the devices which join or leave the hotspot, and who uses SSH. When the alarm has only started the machine for a picture, it's only one line, which opens to show the details.
@@ -147,6 +166,8 @@ The first settings come from the [settings partition](../system/README.md#settin
 ## Update a machine
 
 `mise run update-inplace` builds the application and installs it on a machine which is already running, then reboots it and waits until the new version is confirmed. It takes the address of the machine as an argument (`jean-loup.local` by default), and needs a [key for SSH](../system/README.md#ssh).
+
+It also installs the package of the [firmware of the PiSugar](#firmware-of-the-pisugar), but not the firmware itself.
 
 It doesn't change the slot which is running, but [the other one](../system/README.md#upgrade), which it overwrites. So if the new version doesn't start, the machine goes back to the old one by itself. The pictures and the settings are kept.
 

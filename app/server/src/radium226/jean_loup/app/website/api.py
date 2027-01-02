@@ -25,6 +25,7 @@ STATUSES = {
     "WifiHotspotFailed": HTTPStatus.BAD_GATEWAY,
     "VideoFailed": HTTPStatus.INTERNAL_SERVER_ERROR,
     "PowerOffFailed": HTTPStatus.BAD_GATEWAY,
+    "PisugarFailed": HTTPStatus.BAD_GATEWAY,
 }
 
 
@@ -109,6 +110,10 @@ async def get_logs(request: Request) -> ApiResponse:
         return ApiResponse({"error": "LogsFailed", "reason": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
 
+async def get_pisugar_firmware(_: Request) -> ApiResponse:
+    return ApiResponse(await call_controller("GetPisugarFirmware"))
+
+
 async def list_events(request: Request) -> ApiResponse:
     """Return the latest events, or the ones which are just before the given one."""
     before = request.query_params.get("before")
@@ -145,6 +150,7 @@ ROUTES = [
     Route("/wifi-client", get_wifi_client, methods=["GET"]),
     Route("/wifi-client", set_wifi_client, methods=["PUT"]),
     Route("/logs", get_logs, methods=["GET"]),
+    Route("/pisugar-firmware", get_pisugar_firmware, methods=["GET"]),
     Route("/events", list_events, methods=["GET"]),
     Route("/power-off", power_off, methods=["POST"]),
 ]

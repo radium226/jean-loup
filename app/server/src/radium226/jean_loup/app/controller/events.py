@@ -41,6 +41,8 @@ class EventKind(StrEnum):
     SYSTEM_UPGRADED = "system_upgraded"
     UPGRADE_CANCELLED = "upgrade_cancelled"
     PISUGAR_FAILED = "pisugar_failed"
+    FIRMWARE_UPDATED = "firmware_updated"
+    FIRMWARE_FAILED = "firmware_failed"
 
 
 class Source(StrEnum):

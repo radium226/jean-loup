@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #MISE description="Install the application on a machine which is already running, through SSH, then reboot it"
-#MISE depends=["//packages:build:jean-loup"]
+#MISE depends=["//packages:build:jean-loup", "//packages:build:pisugar-firmware"]
 #USAGE arg "[host]" help="The name or the address of the machine" default="jean-loup.local"
 
 set -euEo pipefail
 
 declare HOST="root@${usage_host?}"
-declare PACKAGE_FILE_GLOB="../packages/build/repository/jean-loup-[0-9]*.pkg.tar.xz"
+# The last ones are never written on the PiSugar: see jean-loup update-pisugar-firmware
+declare -a PACKAGE_NAMES=( "jean-loup" "pisugar-programmer" "pisugar-firmware" )
 # The one of this folder, because the machine may have an older one
 declare UPGRADE_FILE_PATH="../system/builder/src/radium226/jean_loup/system_builder/provision/upgrade/bin/upgrade-system"
 declare REMOTE_FOLDER_PATH="/run/update-inplace"
@@ -18,9 +19,13 @@ eval "SSH_OPTIONS+=( ${JEAN_LOUP_SSH_OPTIONS:-} )"
 
 main()
 {
-    declare -a package_file_paths
-    mapfile -t package_file_paths < <( compgen -G "${PACKAGE_FILE_GLOB}" )
-    (( ${#package_file_paths[@]} == 1 )) || die "There should be one package, not ${#package_file_paths[@]}! "
+    declare package_name
+    declare -a package_file_paths=() found_file_paths
+    for package_name in "${PACKAGE_NAMES[@]}"; do
+        mapfile -t found_file_paths < <( compgen -G "../packages/build/repository/${package_name}-[0-9]*.pkg.tar.xz" )
+        (( ${#found_file_paths[@]} == 1 )) || die "There should be one ${package_name} package, not ${#found_file_paths[@]}! "
+        package_file_paths+=( "${found_file_paths[0]}" )
+    done
 
     declare boot_id slot is_confirmed
     declare state
@@ -29,7 +34,7 @@ main()
     declare old_boot_id="${boot_id}" old_slot="${slot}"
 
     run_on_machine "rm -rf ${REMOTE_FOLDER_PATH} && mkdir ${REMOTE_FOLDER_PATH}"
-    scp -q "${SSH_OPTIONS[@]}" "${package_file_paths[0]}" "${UPGRADE_FILE_PATH}" "${HOST}:${REMOTE_FOLDER_PATH}/"
+    scp -q "${SSH_OPTIONS[@]}" "${package_file_paths[@]}" "${UPGRADE_FILE_PATH}" "${HOST}:${REMOTE_FOLDER_PATH}/"
     # It ends with a reboot, which can close the connection (255)
     declare -i exit_code=0
     run_on_machine "bash ${REMOTE_FOLDER_PATH}/upgrade-system ${REMOTE_FOLDER_PATH}/*.pkg.tar.xz" || exit_code="${?}"

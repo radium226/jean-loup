@@ -43,7 +43,9 @@ type Event(
     video_made,
     system_upgraded,
     upgrade_cancelled,
-    pisugar_failed
+    pisugar_failed,
+    firmware_updated,
+    firmware_failed
   ),
   source: ?(alarm, somebody, time_lapse, button, website, command),
   pictureId: ?string,
@@ -97,6 +99,20 @@ method NotifySshSession(user: string, address: string, isConnected: bool) -> ()
 # From the latest to the oldest. To read more of them, give the id of the last one in "before"
 method ListEvents(limit: int, before: ?int) -> (events: []Event)
 
+# There is no installed version when an update was interrupted, and no available one when its package isn't installed. The
+# progress is in percent, and the failure is the one of the last update since the start
+method GetPisugarFirmware() -> (
+  installedVersion: ?string,
+  availableVersion: ?string,
+  isUpdating: bool,
+  updateProgress: ?int,
+  failure: ?string
+)
+
+# Start to replace the firmware of the PiSugar with the available one. Then GetPisugarFirmware shows the progress. In the
+# meantime, the machine refuses to power off
+method UpdatePisugarFirmware() -> ()
+
 error CameraFailed(reason: string)
 
 error DiskFull()
@@ -114,3 +130,17 @@ error InvalidName()
 error InvalidPassword()
 
 error PowerOffFailed(reason: string)
+
+error PisugarFailed(reason: string)
+
+error FirmwareUpdateRefused(
+  reason: (
+    already_installed,
+    already_updating,
+    battery_too_low,
+    booting,
+    not_available,
+    not_plugged_in,
+    powering_off
+  )
+)

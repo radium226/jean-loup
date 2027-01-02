@@ -3,6 +3,7 @@ archlinuxarm-keyring
 base
 efibootguard
 openssh
+pisugar-firmware
 python
 rpicam-apps
 u-boot

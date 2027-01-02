@@ -7,6 +7,8 @@ The packages which Arch Linux ARM doesn't have, or not in the right version. The
 * [`ffmpeg-small`](./ffmpeg-small/PKGBUILD): `ffmpeg`, which can only make the video of the time-lapse. The one of Arch Linux ARM needs about 140 other packages, so 500 MB more in each slot
 * [`u-boot`](./u-boot/PKGBUILD): the first program which runs in QEMU, and the one that the firmware starts on the Raspberry Pi. It starts the watchdog. Each [machine](../system/README.md#machines) has its own one
 * [`efibootguard`](./efibootguard/PKGBUILD): the bootloader which chooses the slot, and its tools (`bg_setenv` and `bg_printenv`)
+* [`pisugar-programmer`](./pisugar-programmer/PKGBUILD): the official program which writes the firmware of the PiSugar, already compiled
+* [`pisugar-firmware`](./pisugar-firmware/PKGBUILD): this firmware. It's never written by a package: see [`app`](../app/README.md#firmware-of-the-pisugar)
 * [`jean-loup`](./jean-loup/PKGBUILD): the application, whose code is in [`app`](../app/). `mise //app:build` creates the archive that its `PKGBUILD` uses
 
 The bootloaders are installed like any other package. Then the build of the image copies their files where they are needed: see [`system`](../system/README.md#builder).

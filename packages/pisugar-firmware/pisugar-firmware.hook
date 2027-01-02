@@ -1,0 +1,11 @@
+# Only a message: the packages are installed in the slot which isn't running, or on a computer without any PiSugar
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/pisugar-firmware/version
+
+[Action]
+Description = A firmware of the PiSugar is available: see "jean-loup pisugar-firmware"
+When = PostTransaction
+Exec = /usr/bin/true

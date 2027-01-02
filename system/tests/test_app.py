@@ -122,6 +122,18 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert isinstance(logs, list)
     assert {line["service"] for line in logs} == {"camera"}
 
+    # The firmware of the PiSugar is there, but only installed on request, and with the charger. Its program accepts it
+    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
+    assert "To install it" in machine.run("jean-loup pisugar-firmware")
+    assert "charger" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1")
+    machine.run("pisugar-programmer --check /usr/lib/pisugar-firmware/pisugar-3-ota.zip | grep 'All images passed'")
+
+    # Here, the PiSugar never restarts. The real program only waits for it, so the service can give up
+    control = "python -c 'from radium226.jean_loup.app.pisugar.smbus import I2CDevice as D; d = D(0, 0x57).__enter__();"
+    machine.run(f"{control} d.write(2, 0b1110_0000)'")  # The charger is plugged in
+    assert "nothing has been written" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1", 120)
+    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
+
     # Each service only has what it needs
     services = "camera pisugar website"
     users = machine.run(f"for name in {services}; do systemctl show --value -p User jean-loup-$name; done")
@@ -144,7 +156,6 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run("systemctl --failed --quiet") == ""
 
     # What systemd runs at the very end
-    control = "python -c 'from radium226.jean_loup.app.pisugar.smbus import I2CDevice as D; d = D(0, 0x57).__enter__();"
     machine.run(f"{control} d.write(2, 0xFF)'")
     cut_power = "JEAN_LOUP_I2C_BUS=0 /usr/lib/systemd/system-shutdown/jean-loup-cut-power"
     machine.run(f"{cut_power} reboot")
@@ -154,7 +165,7 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
 
     # The application has been restarted, but not the machine
     kinds = [" ".join(line.split()[:2]) for line in describe_events(machine)]
-    assert kinds[-3:] == ["powered on", "picture taken", "picture taken"]
+    assert kinds[-4:] == ["powered on", "picture taken", "firmware failed", "picture taken"]
     assert "stopped unexpectedly" not in kinds
     machine.cut_power()
     machine.start()

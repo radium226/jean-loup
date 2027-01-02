@@ -1,3 +1,4 @@
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
@@ -11,6 +12,17 @@ from radium226.jean_loup.app.common.varlink import connect, error_reason
 
 TIMEOUT = 100  # In seconds: a picture can be slow
 VIDEO_TIMEOUT = 60 * 60
+
+FIRMWARE_PERIOD = 1  # In seconds
+FIRMWARE_REFUSALS = {
+    "already_installed": "The PiSugar already has this firmware, or a newer one",
+    "already_updating": "The firmware is already being updated",
+    "battery_too_low": "The battery has to be at 50 % or more",
+    "booting": "The machine is still starting: try again in a minute",
+    "not_available": "There is no firmware on this machine: the pisugar-firmware package isn't installed",
+    "not_plugged_in": "The charger has to be plugged in",
+    "powering_off": "The machine is powering off",
+}
 
 
 @group()
@@ -123,6 +135,43 @@ def set_wifi_client(name: str | None, password: str | None, *, enabled: bool) ->
 
 
 @cli.command()
+def pisugar_firmware() -> None:
+    """Show the version of the firmware of the PiSugar, and whether there is a newer one."""
+    with _controller() as controller:
+        firmware = controller.GetPisugarFirmware()
+    _show_firmware(firmware)
+
+
+@cli.command()
+@confirmation_option(
+    prompt="Keep the charger plugged in until the end: an interrupted update leaves the PiSugar without any firmware, "
+    "and the old version can't be installed again. Nobody knows yet whether the PiSugar cuts the power of the machine "
+    "when it restarts. Update?"
+)
+def update_pisugar_firmware() -> None:
+    """Install the available firmware on the PiSugar."""
+    with _controller() as controller:
+        try:
+            controller.UpdatePisugarFirmware()
+        except varlink.VarlinkError as error:
+            reason = FIRMWARE_REFUSALS.get(error_reason(error))
+            if reason is None:
+                raise
+            raise ClickException(reason) from error
+        echo("The update goes on even if this command is stopped. ")
+        last_progress = None
+        while (firmware := controller.GetPisugarFirmware())["isUpdating"]:
+            progress = firmware.get("updateProgress")
+            if progress is not None and progress != last_progress:
+                echo(f"{progress} %")
+                last_progress = progress
+            time.sleep(FIRMWARE_PERIOD)
+    if firmware.get("failure"):
+        raise ClickException(f"The update has failed: {firmware['failure']}")
+    _show_firmware(firmware)
+
+
+@cli.command()
 @option("--limit", type=IntRange(min=1), default=50, show_default=True, help="How many of them.")
 def list_events(limit: int) -> None:
     """Show the last things which have happened, from the oldest to the latest."""
@@ -144,6 +193,17 @@ def _describe_wifi_client(wifi_client: dict[str, Any], status: dict[str, Any]) -
         return "disabled"
     address = f", {status['address']}" if status.get("address") else ""
     return f"{wifi_client['name']} ({status['state'].replace('_', ' ')}{address})"
+
+
+def _show_firmware(firmware: dict[str, Any]) -> None:
+    installed_version, available_version = firmware.get("installedVersion"), firmware.get("availableVersion")
+    if firmware["isUpdating"]:
+        echo("The firmware is being updated")
+        return
+    echo(f"Installed: {installed_version or 'none, because its update was interrupted'}")
+    echo(f"Available: {available_version or 'none'}")
+    if available_version not in {None, installed_version}:
+        echo("To install it: jean-loup update-pisugar-firmware")
 
 
 def _describe_event(event: dict[str, Any]) -> str:
