@@ -26,16 +26,23 @@ def main() -> None:
         folder_path = Path(folder)
         create_fake_pisugar(folder_path)
         _create_pictures(folder_path)
+        firmware_folder_path = folder_path / "firmware"
+        firmware_folder_path.mkdir()
+        write_file(firmware_folder_path / "version", b"1.4.5")
+        write_file(folder_path / "programmer", b"demo")  # Slow enough to see the progress
         env = {
             **os.environ,
             "PATH": f"{FAKE_PROGRAMS_FOLDER_PATH}:{os.environ['PATH']}",
             "JEAN_LOUP_SOCKETS_FOLDER": folder,
             "JEAN_LOUP_SYSTEMD_FOLDER": folder,  # Never the one of this computer
             "JEAN_LOUP_DATA_FOLDER": folder,
+            "JEAN_LOUP_FIRMWARE_FOLDER": str(firmware_folder_path),
+            "JEAN_LOUP_FAKE_PISUGAR": str(folder_path / "registers.json"),
             "JEAN_LOUP_WEBSITE_HOSTS": " ".join(hosts),
             "JEAN_LOUP_WEBSITE_PORT": str(PORT),
         }
         commands = [
+            ("python", "-m", "fakes.systemd", folder),
             ("python", "-m", "fakes.camera", folder),
             ("python", "-m", "fakes.pisugar", folder),
             ("python", "-m", "fakes.wifi_hotspot", folder),

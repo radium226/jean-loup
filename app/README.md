@@ -86,12 +86,14 @@ The green LED of the Raspberry Pi itself is dimmed to 10 %, and no longer shows 
 The PiSugar has its own program, its firmware. A new one is in the `pisugar-firmware` package, but it's only installed when somebody asks for it: neither the packages, nor `upgrade-system`, `update-inplace` or a start do it.
 
 ```bash
-jean-loup pisugar-firmware        # Shows the installed version and the available one. The settings page does it too
+jean-loup pisugar-firmware        # Shows the installed version and the available one
 jean-loup update-pisugar-firmware # Installs the available one
 ```
 
+The settings page has a button for it too, when there is a newer version. It asks for a confirmation, then shows the progress, which is still there when the page is opened again or on another device. The website has no login: whoever can open it can start the update, but the machine still refuses it when it isn't safe.
+
 > [!WARNING]
-> It has never been tried on a real PiSugar with this application. Two things are not known: whether the PiSugar cuts the power of the Raspberry Pi when it restarts, and whether the alarm, the buttons and the power off still work with the new version. The old one can't be installed again, because PiSugar doesn't publish it. So stay near the machine, and don't do it on one which has to work.
+> The old version can't be installed again, because PiSugar doesn't publish it. The update from 1.3.4 to 1.4.5 has worked on a real PiSugar 3: it took 30 seconds, and the Raspberry Pi kept its power. But nobody knows what happens with another version, so stay near the machine.
 
 * It's refused when the installed version is the same or newer, when the charger isn't plugged in, when the battery is below 50 %, or during the start
 * In the meantime, the machine takes no picture for the time-lapse and refuses to power off from the website, the command, the buttons or the time-lapse. But `systemctl poweroff` still works: don't use it

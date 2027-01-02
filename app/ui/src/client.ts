@@ -103,7 +103,13 @@ export interface PisugarFirmware {
   installedVersion?: string
   // None when its package isn't installed
   availableVersion?: string
+  // The available version is newer, or repairs an update which was interrupted
+  hasUpdate: boolean
   isUpdating: boolean
+  // In percent
+  updateProgress?: number
+  // Why the last update has failed, since the machine has started
+  failure?: string
 }
 
 const MESSAGES: Record<string, string> = {
@@ -120,6 +126,17 @@ const MESSAGES: Record<string, string> = {
   NotRunning: 'Jean-Loup est en train de démarrer. Réessayez dans un instant.',
 }
 
+// Why the machine refuses to update the PiSugar
+const FIRMWARE_REFUSALS: Record<string, string> = {
+  already_installed: 'Le PiSugar a déjà cette version, ou une plus récente.',
+  already_updating: 'Le PiSugar est déjà en train de se mettre à jour.',
+  battery_too_low: 'La batterie doit être chargée à 50 % au moins.',
+  booting: 'Jean-Loup est en train de démarrer. Réessayez dans une minute.',
+  not_available: "Aucune version n'est disponible sur Jean-Loup.",
+  not_plugged_in: "Branchez d'abord le chargeur sur le PiSugar.",
+  powering_off: "Jean-Loup est en train de s'éteindre.",
+}
+
 async function call<T>(method: string, path: string, content?: object): Promise<T> {
   let response: Response
   try {
@@ -133,7 +150,8 @@ async function call<T>(method: string, path: string, content?: object): Promise<
   }
   const result = await response.json()
   if (!response.ok) {
-    throw new Error(MESSAGES[result.error] ?? `Erreur inattendue : ${result.reason}`)
+    const message = result.error === 'FirmwareUpdateRefused' ? FIRMWARE_REFUSALS[result.reason] : MESSAGES[result.error]
+    throw new Error(message ?? `Erreur inattendue : ${result.reason}`)
   }
   return result
 }
@@ -155,6 +173,7 @@ export const client = {
   // Without any service, the ones of all of them
   getLogs: (service?: ServiceName) => call<LogLine[]>('GET', service ? `logs?service=${service}` : 'logs'),
   getPisugarFirmware: () => call<PisugarFirmware>('GET', 'pisugar-firmware'),
+  updatePisugarFirmware: () => call<object>('POST', 'pisugar-firmware/update'),
   // From the latest to the oldest, and only the ones which are before the given one
   listEvents: (before?: number) => call<MachineEvent[]>('GET', before ? `events?before=${before}` : 'events'),
   powerOff: () => call<object>('POST', 'power-off'),

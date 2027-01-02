@@ -45,8 +45,13 @@ class Website:
 
 
 @pytest.fixture
-def website(tmp_path: Path, start_service: StartService) -> Website:
+def website(tmp_path: Path, start_service: StartService, monkeypatch: pytest.MonkeyPatch) -> Website:
     create_fake_pisugar(tmp_path)
+    (tmp_path / "firmware").mkdir()
+    (tmp_path / "firmware/version").write_text("1.4.5")
+    monkeypatch.setenv("JEAN_LOUP_FIRMWARE_FOLDER", str(tmp_path / "firmware"))
+    monkeypatch.setenv("JEAN_LOUP_FAKE_PISUGAR", str(tmp_path / "registers.json"))
+    monkeypatch.setenv("PATH", f"{FAKE_PROGRAMS_FOLDER_PATH}:{os.environ['PATH']}")
     for name, command in FAKE_SERVICES.items():
         start_service(name, *command, tmp_path)
     start_service("Controller", "jean-loup-controller", JEAN_LOUP_DATA_FOLDER=tmp_path)
@@ -59,7 +64,6 @@ def website(tmp_path: Path, start_service: StartService) -> Website:
         JEAN_LOUP_DATA_FOLDER=tmp_path,
         JEAN_LOUP_WEBSITE_HOSTS="127.0.0.1 127.0.0.2",
         JEAN_LOUP_WEBSITE_PORT=str(port),
-        PATH=f"{FAKE_PROGRAMS_FOLDER_PATH}:{os.environ['PATH']}",
     )
     website = Website(port)
     wait_until(website.is_ready)
@@ -154,6 +158,46 @@ def test_events(website: Website) -> None:
     assert set(events[1]) == {"id", "happenedAt", "kind", "source"}
     assert website.call("GET", f"events?before={events[0]['id']}") == events[1:]
     assert website.request("GET", "/api/events?before=yesterday")[0] == HTTPStatus.BAD_REQUEST
+
+
+def test_the_firmware_of_the_pisugar_is_updated(website: Website, tmp_path: Path, start_service: StartService) -> None:
+    def get_firmware() -> dict[str, object]:
+        firmware = website.call("GET", "pisugar-firmware")
+        assert isinstance(firmware, dict)
+        return firmware
+
+    def update() -> tuple[int, object]:
+        status, body = website.request("POST", "/api/pisugar-firmware/update")
+        return status, json.loads(body)
+
+    idle = {"installedVersion": "1.3.4", "availableVersion": "1.4.5", "hasUpdate": True, "isUpdating": False}
+    assert get_firmware() == idle
+    systemd_folder_path = Path(os.environ["JEAN_LOUP_SYSTEMD_FOLDER"])
+    start_service("PiSugar", "python", "-m", "fakes.systemd", systemd_folder_path)
+    wait_until((systemd_folder_path / "io.systemd.Manager").exists)
+
+    # It fails, and the website still says it later
+    (tmp_path / "programmer").write_text("broken")
+    assert update() == (HTTPStatus.OK, {})
+    wait_until(lambda: not get_firmware()["isUpdating"])
+    failure = get_firmware()
+    assert failure.pop("failure") == "Refused: MCU reported a Flash write error"
+    assert failure == idle
+
+    # The progress is the same for everybody, and nobody can start it again
+    (tmp_path / "programmer").write_text("slow")
+    assert update() == (HTTPStatus.OK, {})
+    wait_until(lambda: get_firmware().get("updateProgress") == 25)
+    assert get_firmware()["hasUpdate"] is False
+    assert update() == (HTTPStatus.CONFLICT, {"error": "FirmwareUpdateRefused", "reason": "already_updating"})
+    (tmp_path / "programmer").unlink()
+    wait_until(lambda: not get_firmware()["isUpdating"])
+    assert get_firmware() == idle | {"installedVersion": "1.4.5", "hasUpdate": False}
+    assert update() == (HTTPStatus.CONFLICT, {"error": "FirmwareUpdateRefused", "reason": "already_installed"})
+
+    events = website.call("GET", "events")
+    assert isinstance(events, list)
+    assert [event["kind"] for event in events[:2]] == ["firmware_updated", "firmware_failed"]
 
 
 def test_what_systemd_says_about_a_service_is_in_its_logs() -> None:

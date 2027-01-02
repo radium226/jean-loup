@@ -1,0 +1,4 @@
+# The small part of the one of systemd that the controller uses
+interface io.systemd.Manager
+
+method Describe() -> (runtime: (SystemState: string))

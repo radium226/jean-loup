@@ -14,6 +14,7 @@ from radium226.jean_loup.app.controller.controller import (
     FirmwareUpdateRefusedError,
     InvalidTimeLapseError,
     NoPictureError,
+    has_update,
 )
 from radium226.jean_loup.app.controller.events import Event, Source
 from radium226.jean_loup.app.controller.pictures import DiskFullError, Picture
@@ -133,6 +134,7 @@ class ControllerService:
         return {
             "installedVersion": firmware.installed_version,
             "availableVersion": firmware.available_version,
+            "hasUpdate": not self.controller.is_updating_firmware and has_update(firmware),
             "isUpdating": self.controller.is_updating_firmware,
             "updateProgress": firmware.update_progress,
             "failure": self.controller.firmware_failure,

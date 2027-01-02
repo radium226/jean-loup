@@ -545,7 +545,7 @@ class Controller:
             raise FirmwareUpdateRefusedError("booting")
         if firmware.installed_version is None:
             return  # The last update was interrupted. The PiSugar knows nothing else, and this is how to repair it
-        if _parse_version(firmware.installed_version) >= _parse_version(firmware.available_version):
+        if not has_update(firmware):
             raise FirmwareUpdateRefusedError("already_installed")
         if not firmware.is_plugged_in:
             raise FirmwareUpdateRefusedError("not_plugged_in")
@@ -594,6 +594,15 @@ class Controller:
 def _check_time_lapse(interval: timedelta) -> None:
     if not SHORTEST_INTERVAL <= interval <= LONGEST_INTERVAL:
         raise InvalidTimeLapseError("The interval must be between 1 minute and 1 year")
+
+
+def has_update(firmware: Firmware) -> bool:
+    """Return whether the available firmware is newer, or repairs an update which was interrupted."""
+    if firmware.available_version is None:
+        return False
+    if firmware.installed_version is None:
+        return True
+    return _parse_version(firmware.available_version) > _parse_version(firmware.installed_version)
 
 
 def _parse_version(version: str) -> tuple[int, ...]:

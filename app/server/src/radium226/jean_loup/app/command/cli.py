@@ -202,7 +202,7 @@ def _show_firmware(firmware: dict[str, Any]) -> None:
         return
     echo(f"Installed: {installed_version or 'none, because its update was interrupted'}")
     echo(f"Available: {available_version or 'none'}")
-    if available_version not in {None, installed_version}:
+    if firmware["hasUpdate"]:
         echo("To install it: jean-loup update-pisugar-firmware")
 
 

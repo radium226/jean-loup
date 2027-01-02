@@ -26,6 +26,7 @@ STATUSES = {
     "VideoFailed": HTTPStatus.INTERNAL_SERVER_ERROR,
     "PowerOffFailed": HTTPStatus.BAD_GATEWAY,
     "PisugarFailed": HTTPStatus.BAD_GATEWAY,
+    "FirmwareUpdateRefused": HTTPStatus.CONFLICT,
 }
 
 
@@ -114,6 +115,12 @@ async def get_pisugar_firmware(_: Request) -> ApiResponse:
     return ApiResponse(await call_controller("GetPisugarFirmware"))
 
 
+async def update_pisugar_firmware(request: Request) -> ApiResponse:
+    """Only start it: then the progress is in get_pisugar_firmware."""
+    await _read_content(request)
+    return ApiResponse(await call_controller("UpdatePisugarFirmware"))
+
+
 async def list_events(request: Request) -> ApiResponse:
     """Return the latest events, or the ones which are just before the given one."""
     before = request.query_params.get("before")
@@ -151,6 +158,7 @@ ROUTES = [
     Route("/wifi-client", set_wifi_client, methods=["PUT"]),
     Route("/logs", get_logs, methods=["GET"]),
     Route("/pisugar-firmware", get_pisugar_firmware, methods=["GET"]),
+    Route("/pisugar-firmware/update", update_pisugar_firmware, methods=["POST"]),
     Route("/events", list_events, methods=["GET"]),
     Route("/power-off", power_off, methods=["POST"]),
 ]

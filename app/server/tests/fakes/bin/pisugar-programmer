@@ -27,6 +27,8 @@ for count in range(1, 5):
     print(f"[INFO  pisugar_programmer] Accepted {512 * count}/2048 bytes", file=sys.stderr, flush=True)
     if behaviour == "slow":
         print("[INFO  pisugar_programmer] Waiting for PiSugar bootloader (0s, 1 probes)", file=sys.stderr, flush=True)
+    if behaviour == "demo":
+        time.sleep(2)
     while behaviour == "slow" and behaviour_file_path.exists():
         time.sleep(0.05)
     if behaviour == "broken":

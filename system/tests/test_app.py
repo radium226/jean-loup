@@ -43,6 +43,26 @@ def list_pictures(machine: Machine) -> list[str]:
     return [Path(path).name for path in machine.run("jean-loup list-pictures").splitlines()]
 
 
+# Changes the registers of the simulated PiSugar
+CONTROL = "python -c 'from radium226.jean_loup.app.pisugar.smbus import I2CDevice as D; d = D(0, 0x57).__enter__();"
+
+
+def check_firmware_update(machine: Machine) -> None:
+    # The firmware of the PiSugar is there, but only installed on request, and with the charger. Its program accepts it
+    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
+    assert "To install it" in machine.run("jean-loup pisugar-firmware")
+    assert "charger" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1")
+    machine.run("pisugar-programmer --check /usr/lib/pisugar-firmware/pisugar-3-ota.zip | grep 'All images passed'")
+
+    refusal = {"error": "FirmwareUpdateRefused", "reason": "not_plugged_in"}
+    assert call_api(machine, "POST", "pisugar-firmware/update") == refusal
+
+    # Here, the PiSugar never restarts. The real program only waits for it, so the service can give up
+    machine.run(f"{CONTROL} d.write(2, 0b1110_0000)'")  # The charger is plugged in
+    assert "nothing has been written" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1", 120)
+    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
+
+
 @needs_simulated_pisugar
 def test_time_lapse_over_several_days(simulated_image: Path, start_machine: StartMachine) -> None:
     machine = start_machine(simulated_image)
@@ -122,17 +142,7 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert isinstance(logs, list)
     assert {line["service"] for line in logs} == {"camera"}
 
-    # The firmware of the PiSugar is there, but only installed on request, and with the charger. Its program accepts it
-    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
-    assert "To install it" in machine.run("jean-loup pisugar-firmware")
-    assert "charger" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1")
-    machine.run("pisugar-programmer --check /usr/lib/pisugar-firmware/pisugar-3-ota.zip | grep 'All images passed'")
-
-    # Here, the PiSugar never restarts. The real program only waits for it, so the service can give up
-    control = "python -c 'from radium226.jean_loup.app.pisugar.smbus import I2CDevice as D; d = D(0, 0x57).__enter__();"
-    machine.run(f"{control} d.write(2, 0b1110_0000)'")  # The charger is plugged in
-    assert "nothing has been written" in machine.run("! jean-loup update-pisugar-firmware --yes 2>&1", 120)
-    assert machine.run("jean-loup pisugar-firmware").splitlines()[0] == "Installed: 1.3.4"
+    check_firmware_update(machine)
 
     # Each service only has what it needs
     services = "camera pisugar website"
@@ -156,12 +166,12 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run("systemctl --failed --quiet") == ""
 
     # What systemd runs at the very end
-    machine.run(f"{control} d.write(2, 0xFF)'")
+    machine.run(f"{CONTROL} d.write(2, 0xFF)'")
     cut_power = "JEAN_LOUP_I2C_BUS=0 /usr/lib/systemd/system-shutdown/jean-loup-cut-power"
     machine.run(f"{cut_power} reboot")
-    assert machine.run(f"{control} print(d.read(2))'") == str(0b1111_1111)
+    assert machine.run(f"{CONTROL} print(d.read(2))'") == str(0b1111_1111)
     machine.run(f"{cut_power} poweroff")
-    assert machine.run(f"{control} print(d.read(2), d.read(9))'") == f"{0b1101_1111} 10"
+    assert machine.run(f"{CONTROL} print(d.read(2), d.read(9))'") == f"{0b1101_1111} 10"
 
     # The application has been restarted, but not the machine
     kinds = [" ".join(line.split()[:2]) for line in describe_events(machine)]

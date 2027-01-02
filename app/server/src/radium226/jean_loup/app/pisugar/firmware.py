@@ -4,7 +4,6 @@ import logging
 import os
 import re
 import subprocess
-from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from threading import Event, Timer
@@ -25,6 +24,7 @@ RESTART_TIMEOUT = 60
 WAITING = re.compile(r"Waiting for PiSugar bootloader")  # Every 5 seconds
 DETECTED = re.compile(r"Detected .* after")
 PROGRESS = re.compile(r"Accepted (\d+)/(\d+) bytes")
+FAILURE = "Upgrade stopped:"
 
 
 class FirmwareError(Exception):
@@ -41,7 +41,7 @@ def read_available_version() -> str | None:
 def install_firmware(show_progress: Callable[[int], None]) -> None:
     """Write the firmware, and give the progress, in percent."""
     command = ["pisugar-programmer", "-b", str(i2c_bus()), "-r", str(FOLDER_PATH / "pisugar-3-ota.zip")]
-    last_lines: deque[str] = deque(maxlen=5)
+    lines: list[str] = []
     is_waiting, is_too_late = Event(), Event()
     try:
         # In its own session, so that Ctrl-C in a terminal doesn't stop it
@@ -67,7 +67,7 @@ def install_firmware(show_progress: Callable[[int], None]) -> None:
     with process:
         for line in process.stdout or ():
             logger.info("pisugar-programmer: %s", line.rstrip())
-            last_lines.append(line.strip())
+            lines.append(line.strip())
             if WAITING.search(line):
                 is_waiting.set()
             elif is_waiting.is_set() or DETECTED.search(line) or PROGRESS.search(line):
@@ -80,4 +80,10 @@ def install_firmware(show_progress: Callable[[int], None]) -> None:
     if is_too_late.is_set():
         raise FirmwareError("The PiSugar has not restarted, so nothing has been written")
     if process.returncode != 0:
-        raise FirmwareError(" ".join(last_lines) or f"pisugar-programmer has failed ({process.returncode})")
+        raise FirmwareError(_find_failure(lines) or f"pisugar-programmer has failed ({process.returncode})")
+
+
+def _find_failure(lines: list[str]) -> str:
+    """Return what the program says at the end, or its last line. The other ones are in the logs."""
+    failures = [line.removeprefix(FAILURE).strip() for line in lines if line.startswith(FAILURE)]
+    return (failures or [line for line in lines if line] or [""])[-1]

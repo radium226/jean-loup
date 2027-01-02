@@ -35,6 +35,8 @@ export const logsQuery = (service?: ServiceName) =>
 export const pisugarFirmwareQuery = queryOptions({
   queryKey: ['pisugar-firmware'],
   queryFn: client.getPisugarFirmware,
+  // Another device can also start an update
+  refetchInterval: ({ state }) => (state.data?.isUpdating ? 1_000 : 10_000),
 })
 
 // The same as in website/api.py
