@@ -34,6 +34,11 @@ def call_api(machine: Machine, method: str, path: str, content: object = None) -
     return json.loads(machine.run(f"curl --silent --show-error -X {method} {body} http://localhost/api/{path}"))
 
 
+def describe_events(machine: Machine) -> list[str]:
+    """Return the events without their dates, from the oldest."""
+    return [line[21:] for line in machine.run("jean-loup list-events").splitlines()]
+
+
 def list_pictures(machine: Machine) -> list[str]:
     return [Path(path).name for path in machine.run("jean-loup list-pictures").splitlines()]
 
@@ -76,6 +81,22 @@ def test_time_lapse_over_several_days(simulated_image: Path, start_machine: Star
     assert all(picture.endswith("time_lapse.jpg") for picture in pictures)
     expected = {"enabled": True, "intervalInMinutes": 25 * 60, "nextPictureAt": "2028-03-04T12:00:00Z"}
     assert call_api(machine, "GET", "time-lapse") == expected
+    assert describe_events(machine) == [
+        "powered on (source: somebody)",  # When its disk was created, at the time of this computer
+        "powered off",
+        "powered on (source: somebody)",
+        "time lapse started (source: website, intervalInMinutes: 1500)",
+        "powered off",
+        "powered on (source: alarm)",
+        f"picture taken (source: time_lapse, pictureId: {pictures[0].removesuffix('.jpg')})",
+        "powered off (source: time_lapse)",
+        "powered on (source: alarm)",
+        "powered off (source: time_lapse)",
+        "powered on (source: alarm)",
+        f"picture taken (source: time_lapse, pictureId: {pictures[1].removesuffix('.jpg')})",
+        "powered off (source: time_lapse)",
+        "powered on (source: somebody)",
+    ]
     video = call_api(machine, "POST", "video")
     assert isinstance(video, dict)
     assert machine.run(f"curl --silent http://localhost{video['url']} | head -c 8 | tail -c 4") == "ftyp"
@@ -129,6 +150,14 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run(f"{control} print(d.read(2))'") == str(0b1111_1111)
     machine.run(f"{cut_power} poweroff")
     assert machine.run(f"{control} print(d.read(2), d.read(9))'") == f"{0b1101_1111} 10"
+
+    # The application has been restarted, but not the machine
+    assert sum(line.startswith("powered") for line in describe_events(machine)[-3:]) == 0
+    machine.cut_power()
+    machine.start()
+    machine.wait_for_login()
+    assert machine.wait_for_end_of_boot() == "running"
+    assert describe_events(machine)[-2:] == ["stopped unexpectedly", "powered on (source: somebody)"]
 
 
 def test_wifi_hotspot(start_machine: StartMachine) -> None:

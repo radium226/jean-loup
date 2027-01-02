@@ -40,6 +40,7 @@ def test_upgrade_both_slots(start_machine: StartMachine, outdated_image: Path) -
     machine.wait_for_login()
     wait_for_confirmation(machine, "a")
     assert machine.wait_for_end_of_boot() == "running"
+    machine.run("until jean-loup list-events | grep -q 'system upgraded$'; do sleep 1; done", 90)
     assert_versions(machine, [name for name in OUTDATED_PACKAGE_NAMES if name != "bash"])
     assert_only_useful_files(machine)
     assert machine.run("e2label /dev/disk/by-partlabel/system-a") == "system-a"
@@ -150,6 +151,8 @@ def test_broken_upgrade(
     break_slot(machine)
     machine.change_slot_state("a", in_progress=0)
     assert machine.slot_state("a") == {"in_progress": 0, "revision": 4, "ustate": INSTALLED}
+    # This boot has already found that the slot A was not running, as the image had to prevent it
+    machine.run("echo a 5 $( </proc/sys/kernel/random/boot_id ) >/data/system/last-upgrade")
     machine.console.sendline("systemctl reboot")
 
     # The new slot is only tried once, then the old one comes back by itself
@@ -160,6 +163,7 @@ def test_broken_upgrade(
     assert machine.wait_for_end_of_boot() == "running"
     assert machine.slot_state("a")["ustate"] == FAILED
     assert machine.slot_state("b") == {"in_progress": 0, "revision": 3, "ustate": CONFIRMED}
+    machine.run("until [[ $( jean-loup list-events | grep -c 'upgrade cancelled$' ) == 2 ]]; do sleep 1; done", 90)
     assert machine.run("cat /data/app/marker") == "kept"
 
 

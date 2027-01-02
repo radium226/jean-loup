@@ -37,6 +37,7 @@ class SettingsStore:
         self.schedule_file_path = folder_path / "schedule.json"
         self.imported_file_path = folder_path / "imported-settings.sha256"
         self.last_run_file_path = folder_path / "last-run.json"
+        self.last_upgrade_file_path = folder_path / "last-upgrade"
 
     def load(self) -> Settings:
         settings = _read_json(self.settings_file_path)
@@ -81,6 +82,13 @@ class SettingsStore:
     def save_last_run(self, last_run: LastRun) -> None:
         content = {"onAt": format_date(last_run.on_at), "startedByAlarm": last_run.started_by_alarm}
         write_file(self.last_run_file_path, _format_json(content))
+
+    def load_last_upgrade(self) -> str | None:
+        """Return the last upgrade which is already in the events."""
+        return self.last_upgrade_file_path.read_text() if self.last_upgrade_file_path.exists() else None
+
+    def save_last_upgrade(self, revision: str) -> None:
+        write_file(self.last_upgrade_file_path, revision.encode())
 
     def read_first_settings(self, file_path: Path) -> Settings | None:
         """Return the settings of the settings partition, or None when they are missing or were already imported.

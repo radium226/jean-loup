@@ -21,6 +21,7 @@ from radium226.jean_loup.app.controller.clients import (
     WifiClientStatus,
     WifiHotspot,
 )
+from radium226.jean_loup.app.controller.events import EventKind, Events, Source
 from radium226.jean_loup.app.controller.networks import Networks
 from radium226.jean_loup.app.controller.pictures import DiskFullError, Intent, Picture, Pictures
 from radium226.jean_loup.app.controller.schedule import (
@@ -90,6 +91,7 @@ class Controller:
         self.pictures = Pictures(folder_path)
         self.videos = Videos(folder_path)
         self.store = SettingsStore(folder_path)
+        self.events = Events(folder_path)
         self.settings = Settings()
         self.networks = Networks(services.wifi_hotspot, services.wifi_client)
 
@@ -104,12 +106,19 @@ class Controller:
         self.last_run_saved_at: datetime | None = None
         self.schedule_changed = Event()
 
+        self.is_pisugar_failing = False
+        self.is_upgrade_followed = False
+        self.are_settings_imported = False
+        self.is_powering_off = False
+        self.power_off_source: Source | None = None
+
     # At the start
 
     def start(self) -> None:
         """Do what depends on who started the machine, then run in the background."""
         self.settings = self._load_settings()
         self.powers_off_by_itself = self._read_pisugar()
+        self._add_first_events()  # Now that the time is right, and before the last run is replaced
         self._save_last_run(started_by_alarm=self.powers_off_by_itself)
         self._plan_first_picture()
         if self.powers_off_by_itself:
@@ -120,6 +129,35 @@ class Controller:
         _run_in_background(self._follow_schedule)
         _run_in_background(self._follow_button)
 
+    def stop(self) -> None:
+        """Say that the machine is powering off, if it is: the service can also be restarted alone."""
+        if not self.is_powering_off:
+            try:
+                self.is_powering_off = self.services.system.is_stopping()
+            except ServiceFailedError as error:
+                logger.warning("The state of the system is unknown: %s", error)
+        if self.is_powering_off:
+            self.events.add(EventKind.POWERED_OFF, source=self.power_off_source)
+
+    def _add_first_events(self) -> None:
+        boot_id = self.services.system.read_boot_id()
+        try:
+            last_events = self.events.list_last_boot()
+        except OSError:
+            last_events = []  # Already in the logs
+        if any(event.details.get("bootId") == boot_id for event in last_events):
+            return  # Only the service has been restarted
+        if last_events and all(event.kind is not EventKind.POWERED_OFF for event in last_events):
+            last_run = self.store.load_last_run()
+            last_dates = [last_events[-1].happened_at, *([last_run.on_at] if last_run else [])]
+            self.events.add(EventKind.STOPPED_UNEXPECTEDLY, min(max(last_dates), now()))
+        source = Source.ALARM if self.powers_off_by_itself else Source.SOMEBODY
+        self.events.add(EventKind.POWERED_ON, source=source, bootId=boot_id)
+        if self.are_settings_imported:
+            self.events.add(EventKind.SETTINGS_IMPORTED)
+        if self.is_pisugar_failing:
+            self.events.add(EventKind.PISUGAR_FAILED)
+
     def _load_settings(self) -> Settings:
         try:
             first_settings = self.store.read_first_settings(self.first_settings_file_path)
@@ -129,6 +167,7 @@ class Controller:
                 _check_network(first_settings.wifi_client)
                 self.store.save(first_settings)
                 self.store.mark_as_imported(self.first_settings_file_path)
+                self.are_settings_imported = True
                 logger.info("The settings of the settings partition are imported")
         except (
             OSError,
@@ -154,6 +193,7 @@ class Controller:
         except ServiceFailedError as error:
             # Nothing could start the machine again, so it has to stay on
             logger.warning("The PiSugar doesn't respond: %s", error)
+            self.is_pisugar_failing = True
             return False
         # Without any network, the clock of the machine starts in the past. An empty PiSugar is even more late.
         if not self.services.clock.is_synchronized() and status.now > now():
@@ -186,6 +226,7 @@ class Controller:
     def do_what_is_due(self) -> None:
         self._save_clock()
         self._follow_last_run()
+        self._follow_upgrade()
         with self.settings_lock:
             time_lapse = self.settings.time_lapse
             is_picture_due = time_lapse.is_picture_due(now())
@@ -196,7 +237,7 @@ class Controller:
 
         if is_picture_due:
             try:
-                self.take_picture(Intent.TIME_LAPSE)
+                self.take_picture(Intent.TIME_LAPSE, Source.TIME_LAPSE)
             except Exception:
                 # The machine still has to power off, otherwise its battery would soon be empty
                 logger.exception("The picture has failed")
@@ -217,10 +258,46 @@ class Controller:
                 return  # The next time
             if self.schedule_changed.wait(UPGRADE_CONFIRMATION_DELAY):
                 return
-            self._save_last_run(started_by_alarm=False)
-            self.services.system.power_off()
+            self._power_off(Source.TIME_LAPSE)
         except ServiceFailedError as error:
             logger.warning("The machine can't be powered off: %s", error)
+
+    def _power_off(self, source: Source) -> None:
+        self._save_last_run(started_by_alarm=False)
+        self.is_powering_off, self.power_off_source = True, source  # The service is stopped before the end of the call
+        try:
+            self.services.system.power_off()
+        except ServiceFailedError:
+            self.is_powering_off, self.power_off_source = False, None
+            raise
+
+    def _follow_upgrade(self) -> None:
+        """Find out how the last upgrade has ended, as neither of its scripts can know it."""
+        if self.is_upgrade_followed:
+            return
+        try:
+            system = self.services.system
+            upgrade = system.read_last_upgrade()
+            if upgrade is None or upgrade.revision == self.store.load_last_upgrade():
+                self.is_upgrade_followed = True
+                return
+            if upgrade.boot_id == system.read_boot_id():
+                return  # It hasn't rebooted yet
+            is_cancelled = system.read_slot() != upgrade.slot
+            if not is_cancelled and not system.is_running():
+                return  # Not confirmed yet, so it can still go back to the other slot
+            # Before the event: otherwise, it could be added at each boot
+            self.store.save_last_upgrade(upgrade.revision)
+            self.is_upgrade_followed = True
+            self.events.add(EventKind.UPGRADE_CANCELLED if is_cancelled else EventKind.SYSTEM_UPGRADED)
+        except (OSError, ServiceFailedError) as error:
+            logger.warning("The end of the upgrade is unknown: %s", error)
+
+    def _follow_pisugar(self, *, is_failing: bool) -> None:
+        """Only keep the first failure, as the PiSugar is called again and again."""
+        if is_failing and not self.is_pisugar_failing:
+            self.events.add(EventKind.PISUGAR_FAILED)
+        self.is_pisugar_failing = is_failing
 
     def _follow_last_run(self) -> None:
         """Save from time to time that the machine is on, and as soon as its alarm rings for nothing."""
@@ -249,8 +326,10 @@ class Controller:
                 self.services.pisugar.set_clock(now())
             except ServiceFailedError as error:
                 logger.warning("The PiSugar doesn't have the right time: %s", error)
+                self._follow_pisugar(is_failing=True)
             else:
                 self.clock_saved_at = now()
+                self._follow_pisugar(is_failing=False)
 
     def _set_alarm(self) -> bool:
         """Return whether the PiSugar will start the machine for the next picture."""
@@ -262,9 +341,11 @@ class Controller:
             except ServiceFailedError as error:
                 logger.warning("The alarm can't be set: %s", error)
                 self.is_alarm_saved = False
+                self._follow_pisugar(is_failing=True)
             else:
                 self.saved_alarm = alarm
                 self.is_alarm_saved = True
+                self._follow_pisugar(is_failing=False)
         return self.is_alarm_saved
 
     def _follow_button(self) -> None:
@@ -289,17 +370,19 @@ class Controller:
             match gesture:
                 case "single_tap":
                     self._show_signal("seen")
-                    self.take_picture(Intent.AD_HOC)
+                    self.take_picture(Intent.AD_HOC, Source.BUTTON)
                     self._show_signal("done")
                 case "double_tap":
-                    self.set_time_lapse(enabled=False, interval=interval, first_picture_at=None)
+                    self.set_time_lapse(enabled=False, interval=interval, first_picture_at=None, source=Source.BUTTON)
                     self._show_signal("stopped")
                 case "long_tap":
-                    self.set_time_lapse(enabled=True, interval=interval, first_picture_at=now() + interval)
+                    self.set_time_lapse(
+                        enabled=True, interval=interval, first_picture_at=now() + interval, source=Source.BUTTON
+                    )
                     self._show_signal("started")
                 case "power_off":
                     self._show_signal("powering_off")
-                    self.power_off()
+                    self.power_off(Source.BUTTON)
         except ServiceFailedError, DiskFullError:
             logger.exception("The gesture has failed")
             self._show_signal("failed")
@@ -313,12 +396,17 @@ class Controller:
 
     # What the website and the command ask for
 
-    def take_picture(self, intent: Intent = Intent.AD_HOC) -> Picture:
-        with self.camera_lock:
-            self.pictures.check_free_space()
-            taken_at = now()
-            picture = self.pictures.add(self.services.camera.take_picture(), taken_at, intent)
+    def take_picture(self, intent: Intent = Intent.AD_HOC, source: Source | None = None) -> Picture:
+        try:
+            with self.camera_lock:
+                self.pictures.check_free_space()
+                taken_at = now()
+                picture = self.pictures.add(self.services.camera.take_picture(), taken_at, intent)
+        except Exception as error:
+            self.events.add(EventKind.PICTURE_FAILED, source=source, reason=_describe_picture_failure(error))
+            raise
         logger.info("A picture has been taken: %s", picture.id)
+        self.events.add(EventKind.PICTURE_TAKEN, source=source, pictureId=picture.id)
         return picture
 
     def is_camera_connected(self) -> bool:
@@ -330,37 +418,56 @@ class Controller:
             if not pictures:
                 raise NoPictureError
             self.pictures.check_free_space()
-            return self.videos.generate(pictures)
+            is_new = not self.videos.is_up_to_date(pictures)
+            file_path = self.videos.generate(pictures)
+        if is_new:
+            self.events.add(EventKind.VIDEO_MADE)
+        return file_path
 
-    def set_time_lapse(self, *, enabled: bool, interval: timedelta, first_picture_at: datetime | None) -> TimeLapse:
+    def set_time_lapse(
+        self, *, enabled: bool, interval: timedelta, first_picture_at: datetime | None, source: Source | None = None
+    ) -> TimeLapse:
         _check_time_lapse(interval)
         with self.settings_lock:
+            was_enabled = self.settings.time_lapse.enabled
             next_picture_at = None
             if enabled:
                 next_picture_at = first_date_after(now(), first_picture_at or now(), interval)
             self._change_time_lapse(TimeLapse(enabled, interval, next_picture_at))
+            if enabled:
+                kind = EventKind.TIME_LAPSE_CHANGED if was_enabled else EventKind.TIME_LAPSE_STARTED
+                self.events.add(kind, source=source, intervalInMinutes=interval // timedelta(minutes=1))
+            elif was_enabled:
+                self.events.add(EventKind.TIME_LAPSE_STOPPED, source=source)
             self._set_alarm()
             self.schedule_changed.set()
             return self.settings.time_lapse
 
-    def set_wifi_hotspot(self, *, enabled: bool, name: str, password: str | None) -> NetworkSettings:
+    def set_wifi_hotspot(
+        self, *, enabled: bool, name: str, password: str | None, source: Source | None = None
+    ) -> NetworkSettings:
         """Without any password, it doesn't change."""
         with self.settings_lock:
             if password is None:
                 password = self.settings.wifi_hotspot.password
             self._change_networks(wifi_hotspot=NetworkSettings(enabled, name, password))
+            # Never the password: the website shows the events, and has no login
+            self.events.add(EventKind.WIFI_HOTSPOT_CHANGED, source=source, enabled=enabled, name=name)
             return self.settings.wifi_hotspot
 
     def list_wifi_hotspot_devices(self) -> list[Device]:
         # Its service is only started when it's needed
         return self.services.wifi_hotspot.list_devices() if self.settings.wifi_hotspot.enabled else []
 
-    def set_wifi_client(self, *, enabled: bool, name: str, password: str | None) -> NetworkSettings:
+    def set_wifi_client(
+        self, *, enabled: bool, name: str, password: str | None, source: Source | None = None
+    ) -> NetworkSettings:
         """Without any password, it doesn't change."""
         with self.settings_lock:
             if password is None:
                 password = self.settings.wifi_client.password
             self._change_networks(wifi_client=NetworkSettings(enabled, name, password))
+            self.events.add(EventKind.WIFI_CLIENT_CHANGED, source=source, enabled=enabled, name=name)
             return self.settings.wifi_client
 
     def get_status(self) -> Status:
@@ -370,10 +477,9 @@ class Controller:
             battery_percentage = None
         return Status(now(), battery_percentage, self.pictures.free_space, self.networks.wifi_client_status)
 
-    def power_off(self) -> None:
+    def power_off(self, source: Source) -> None:
         self._set_alarm()
-        self._save_last_run(started_by_alarm=False)
-        self.services.system.power_off()
+        self._power_off(source)
 
     def _change_time_lapse(self, time_lapse: TimeLapse) -> None:
         self.settings = replace(self.settings, time_lapse=time_lapse)
@@ -391,6 +497,16 @@ class Controller:
 def _check_time_lapse(interval: timedelta) -> None:
     if not SHORTEST_INTERVAL <= interval <= LONGEST_INTERVAL:
         raise InvalidTimeLapseError("The interval must be between 1 minute and 1 year")
+
+
+def _describe_picture_failure(error: Exception) -> str:
+    match error:
+        case DiskFullError():
+            return "disk_full"
+        case ServiceFailedError(name="NoCamera"):
+            return "no_camera"
+        case _:
+            return "camera_failed"
 
 
 def _check_network(network: NetworkSettings) -> None:

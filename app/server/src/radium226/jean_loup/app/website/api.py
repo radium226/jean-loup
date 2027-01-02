@@ -14,6 +14,7 @@ from radium226.jean_loup.app.website.controller import ControllerError, call_con
 from radium226.jean_loup.app.website.logs import SERVICE_NAMES, LogsError, read_logs
 
 VIDEO_TIMEOUT = 60 * 60  # In seconds
+EVENT_COUNT = 200  # At a time
 
 # The other errors are the fault of who uses the website
 STATUSES = {
@@ -108,6 +109,15 @@ async def get_logs(request: Request) -> ApiResponse:
         return ApiResponse({"error": "LogsFailed", "reason": str(error)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
 
+async def list_events(request: Request) -> ApiResponse:
+    """Return the latest events, or the ones which are just before the given one."""
+    before = request.query_params.get("before")
+    if before is not None and not before.isdecimal():
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "An event is identified by a number")
+    reply = await call_controller("ListEvents", limit=EVENT_COUNT, before=int(before) if before else None)
+    return ApiResponse(reply["events"])
+
+
 async def power_off(request: Request) -> ApiResponse:
     await _read_content(request)
     return ApiResponse(await call_controller("PowerOff"))
@@ -135,6 +145,7 @@ ROUTES = [
     Route("/wifi-client", get_wifi_client, methods=["GET"]),
     Route("/wifi-client", set_wifi_client, methods=["PUT"]),
     Route("/logs", get_logs, methods=["GET"]),
+    Route("/events", list_events, methods=["GET"]),
     Route("/power-off", power_off, methods=["POST"]),
 ]
 

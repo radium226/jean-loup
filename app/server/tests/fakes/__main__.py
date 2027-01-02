@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from fakes.camera import draw_plant
 from fakes.pisugar import create_fake_pisugar
 from radium226.jean_loup.app.common.files import write_file
+from radium226.jean_loup.app.controller.events import EventKind, Events, Source
 from radium226.jean_loup.app.controller.pictures import Intent, Pictures
 
 PORT = 8080
@@ -58,14 +59,25 @@ def main() -> None:
 
 
 def _create_pictures(folder_path: Path) -> None:
-    """Add the pictures of the last days."""
+    """Add the pictures of the last days, and what has happened."""
     pictures = Pictures(folder_path)
+    events = Events(folder_path)
     drawing_file_path = folder_path / "drawing.jpg"
     today = datetime.now(UTC).replace(hour=11, minute=0, second=0, microsecond=0)
     for index in range(PICTURE_COUNT):
         taken_at = today - timedelta(days=PICTURE_COUNT - index)
         draw_plant(index + 1, taken_at).save(drawing_file_path)
-        pictures.add(drawing_file_path.read_bytes(), taken_at, Intent.TIME_LAPSE)
+        picture = pictures.add(drawing_file_path.read_bytes(), taken_at, Intent.TIME_LAPSE)
+        events.add(EventKind.POWERED_ON, taken_at, source=Source.ALARM)
+        events.add(EventKind.PICTURE_TAKEN, taken_at, source=Source.TIME_LAPSE, pictureId=picture.id)
+        events.add(EventKind.POWERED_OFF, taken_at + timedelta(minutes=1), source=Source.TIME_LAPSE)
+    yesterday = today - timedelta(hours=20)
+    events.add(EventKind.POWERED_ON, yesterday, source=Source.SOMEBODY)
+    events.add(EventKind.TIME_LAPSE_CHANGED, yesterday, source=Source.BUTTON, intervalInMinutes=24 * 60)
+    events.add(EventKind.STOPPED_UNEXPECTEDLY, yesterday + timedelta(hours=1))
+    events.add(EventKind.POWERED_ON, yesterday + timedelta(hours=2), source=Source.ALARM)
+    events.add(EventKind.PICTURE_FAILED, yesterday + timedelta(hours=2), source=Source.TIME_LAPSE, reason="no_camera")
+    events.add(EventKind.POWERED_OFF, yesterday + timedelta(hours=2, minutes=1), source=Source.TIME_LAPSE)
     write_file(folder_path / "settings.json", b'{"timeLapse": {"enabled": true, "intervalInMinutes": 1440}}')
 
 

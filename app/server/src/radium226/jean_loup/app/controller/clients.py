@@ -1,6 +1,7 @@
 """The other services, as the controller sees them. When one of them fails, it's always a ServiceFailedError."""
 
 import os
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -16,6 +17,10 @@ from radium226.jean_loup.app.controller.settings import NetworkSettings
 
 # There is nothing in the one of the tests: otherwise, they could power off the computer
 SYSTEMD_FOLDER_PATH = Path(os.environ.get("JEAN_LOUP_SYSTEMD_FOLDER", "/run/systemd"))
+
+BOOT_ID_FILE_PATH = Path("/proc/sys/kernel/random/boot_id")
+KERNEL_ARGUMENTS_FILE_PATH = Path("/proc/cmdline")
+LAST_UPGRADE_FILE_PATH = Path("/data/system/last-upgrade")
 
 
 class ServiceFailedError(Exception):
@@ -134,8 +139,17 @@ class WifiClient:
                 yield WifiClientStatus(status["state"], status.get("address"), status.get("channel"))
 
 
+@dataclass(frozen=True)
+class Upgrade:
+    """What upgrade-system has written just before its reboot."""
+
+    slot: str
+    revision: str
+    boot_id: str  # The one before the reboot
+
+
 class System:
-    """systemd, which also uses varlink."""
+    """systemd, which also uses varlink, and the slot which is running."""
 
     TIMEOUT = 20
 
@@ -144,8 +158,32 @@ class System:
             shutdown.PowerOff()
 
     def is_booting(self) -> bool:
+        return self._read_state() in {"initializing", "starting"}
+
+    def is_running(self) -> bool:
+        """Return whether the boot is finished and nothing has failed, which is what confirm-upgrade also waits for."""
+        return self._read_state() == "running"
+
+    def is_stopping(self) -> bool:
+        return self._read_state() == "stopping"
+
+    def read_boot_id(self) -> str:
+        return BOOT_ID_FILE_PATH.read_text().strip()
+
+    def read_slot(self) -> str | None:
+        match = re.search(r"root=PARTLABEL=system-([ab])", KERNEL_ARGUMENTS_FILE_PATH.read_text())
+        return match[1] if match else None
+
+    def read_last_upgrade(self) -> Upgrade | None:
+        """Return None when the system has never been upgraded."""
+        try:
+            return Upgrade(*LAST_UPGRADE_FILE_PATH.read_text().split())
+        except OSError, ValueError, TypeError:
+            return None
+
+    def _read_state(self) -> str:
         with _errors(), self._connect("io.systemd.Manager") as manager:
-            return manager.Describe()["runtime"]["SystemState"] in {"initializing", "starting"}
+            return manager.Describe()["runtime"]["SystemState"]
 
     @contextmanager
     def _connect(self, interface: str) -> Generator[Any]:

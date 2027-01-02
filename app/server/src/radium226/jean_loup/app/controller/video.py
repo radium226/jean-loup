@@ -21,16 +21,22 @@ class Videos:
         self.folder_path = folder_path / "videos"
         self.folder_path.mkdir(parents=True, exist_ok=True)
 
+    def is_up_to_date(self, pictures: Sequence[Picture]) -> bool:
+        return self._file_path_of(pictures).exists()
+
     def generate(self, pictures: Sequence[Picture]) -> Path:
-        # A picture is never changed or removed, so the last one says if the video is up to date
-        file_path = self.folder_path / f"{pictures[-1].id}.mp4"
-        if not file_path.exists():
+        file_path = self._file_path_of(pictures)
+        if not self.is_up_to_date(pictures):
             part_file_path = self.folder_path / ".video.part"
             _run_ffmpeg(pictures, part_file_path)
             for old_file_path in self.folder_path.glob("[!.]*.mp4"):
                 old_file_path.unlink()
             publish_file(part_file_path, file_path)
         return file_path
+
+    def _file_path_of(self, pictures: Sequence[Picture]) -> Path:
+        # A picture is never changed or removed, so the last one says if the video is up to date
+        return self.folder_path / f"{pictures[-1].id}.mp4"
 
 
 def _run_ffmpeg(pictures: Sequence[Picture], output_file_path: Path) -> None:

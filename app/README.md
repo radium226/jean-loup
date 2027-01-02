@@ -81,6 +81,18 @@ The LEDs of the PiSugar normally show its battery. After a press on a button, th
 
 The green LED of the Raspberry Pi itself is dimmed to 10 %, and no longer shows when the SD card is used, except during the first seconds of the start. To change it until the next reboot, write in `/sys/class/leds/ACT/trigger`: `none` turns it off, and `actpwr` is the normal behaviour.
 
+## History
+
+The history page of the website, and `jean-loup list-events`, show what the machine has done while nobody was looking: when it was powered on and off, each picture, each change of the settings, the upgrades, and the failures. When the alarm has only started the machine for a picture, it's only one line, which opens to show the details.
+
+* Unlike the logs, it's made for the person who takes care of the plant, and it's kept: the oldest events are only deleted after 10,000 of them, which is about 4 months with one picture per hour
+* The controller writes each event at the end of `events.jsonl`, one JSON object per line. A line which is damaged by a power cut is ignored. An event which can't be written never prevents a picture or a power off
+* When the last event before a start isn't a power off, the machine has stopped unexpectedly, for example because of an empty battery. The date of this event is the last one of `last-run.json`, so it can be 5 minutes early
+* A power off which comes from the system itself, like `systemctl poweroff` or a reboot, has no source
+* `upgrade-system` writes which slot it has upgraded in `/data/system/last-upgrade`. After the reboot, the controller compares it with the slot which is running: this is how it knows whether the upgrade was cancelled
+* The passwords of the networks are never in the events
+* The website and the command call the controller in the same way, which makes the difference thanks to the user of the program
+
 ## Wi-Fi hotspot and Wi-Fi client
 
 The *hotspot* creates a network, and the *client* joins one, like the one of a house. Both have the same settings and the same methods, and they can be on at the same time:
@@ -115,6 +127,8 @@ They are in `/data/app`, which survives the upgrades:
 
 * `settings.json`: the settings, with the date of the next picture
 * `last-run.json`: the last time when the machine was on. It's saved every 5 minutes, and as soon as the time of the alarm has passed
+* `events.jsonl`: the [history](#history)
+* `last-upgrade`: the last upgrade which is already in the history
 * `pictures/` and `thumbnails/`: named with their UTC time. Nothing is ever deleted: when there are less than 100 MB left, the pictures stop, and the website says it
 * `videos/`: the last video, which is only made again after a new picture
 

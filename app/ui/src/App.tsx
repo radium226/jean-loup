@@ -1,9 +1,10 @@
-import { Camera, Clapperboard, Images, SlidersHorizontal, Sprout } from 'lucide-react'
+import { Camera, Clapperboard, History, Images, SlidersHorizontal, Sprout } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 import StatusBar from './components/StatusBar'
 import CameraPage from './pages/CameraPage'
 import GalleryPage from './pages/GalleryPage'
+import HistoryPage from './pages/HistoryPage'
 import SettingsPage from './pages/SettingsPage'
 import VideoPage from './pages/VideoPage'
 
@@ -12,6 +13,7 @@ const PAGES = [
   HOME_PAGE,
   { hash: '#gallery', Icon: Images, title: 'Galerie', Page: GalleryPage },
   { hash: '#video', Icon: Clapperboard, title: 'Time-lapse', Page: VideoPage },
+  { hash: '#history', Icon: History, title: 'Historique', Page: HistoryPage },
   { hash: '#settings', Icon: SlidersHorizontal, title: 'Réglages', Page: SettingsPage },
 ]
 
@@ -50,7 +52,7 @@ function Navigation({ currentHash }: { currentHash: string }) {
               aria-current={hash === currentHash ? 'page' : undefined}
               className="group flex flex-col items-center gap-0.5 text-muted text-xs transition-colors hover:text-ink aria-[current]:font-semibold aria-[current]:text-leaf sm:flex-row sm:gap-3 sm:rounded-full sm:px-4 sm:py-2.5 sm:text-base sm:aria-[current]:bg-leaf-soft"
             >
-              <span className="rounded-full px-5 py-1 transition-colors group-aria-[current]:bg-leaf-soft sm:p-0">
+              <span className="rounded-full px-4 py-1 transition-colors group-aria-[current]:bg-leaf-soft sm:p-0">
                 <Icon className="size-5.5 sm:size-5" aria-hidden="true" />
               </span>
               {title}

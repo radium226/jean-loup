@@ -20,6 +20,35 @@ type WifiClientStatus(state: (off, connecting, connected, wrong_password), addre
 
 type TimeLapse(enabled: bool, intervalInMinutes: int, nextPictureAt: ?string)
 
+# Something which has happened. What its kind doesn't say is in the other fields, when it's known
+type Event(
+  id: int,
+  happenedAt: string,
+  kind: (
+    powered_on,
+    powered_off,
+    stopped_unexpectedly,
+    picture_taken,
+    picture_failed,
+    time_lapse_started,
+    time_lapse_changed,
+    time_lapse_stopped,
+    wifi_hotspot_changed,
+    wifi_client_changed,
+    settings_imported,
+    video_made,
+    system_upgraded,
+    upgrade_cancelled,
+    pisugar_failed
+  ),
+  source: ?(alarm, somebody, time_lapse, button, website, command),
+  pictureId: ?string,
+  reason: ?(no_camera, camera_failed, disk_full),
+  intervalInMinutes: ?int,
+  enabled: ?bool,
+  name: ?string
+)
+
 method TakePicture() -> (picture: Picture)
 
 # From the oldest to the latest
@@ -56,6 +85,9 @@ method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: i
 method GetCameraStatus() -> (isConnected: bool)
 
 method PowerOff() -> ()
+
+# From the latest to the oldest. To read more of them, give the id of the last one in "before"
+method ListEvents(limit: int, before: ?int) -> (events: []Event)
 
 error CameraFailed(reason: string)
 

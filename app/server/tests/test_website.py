@@ -144,6 +144,18 @@ def test_logs(website: Website) -> None:
     assert website.request("GET", "/api/logs?service=sshd")[0] == HTTPStatus.BAD_REQUEST
 
 
+def test_events(website: Website) -> None:
+    picture = website.call("POST", "pictures")
+    assert isinstance(picture, dict)
+    events = website.call("GET", "events")
+    assert isinstance(events, list)
+    assert [event["kind"] for event in events] == ["picture_taken", "powered_on"]
+    assert events[0]["pictureId"] == picture["id"]
+    assert set(events[1]) == {"id", "happenedAt", "kind", "source"}
+    assert website.call("GET", f"events?before={events[0]['id']}") == events[1:]
+    assert website.request("GET", "/api/events?before=yesterday")[0] == HTTPStatus.BAD_REQUEST
+
+
 def test_what_systemd_says_about_a_service_is_in_its_logs() -> None:
     entry = {
         "__REALTIME_TIMESTAMP": "1767268800000000",
@@ -219,6 +231,9 @@ def test_the_command(website: Website) -> None:
     assert "10.42.0.101 Pixel-9" in run("list-wifi-hotspot-devices")
     assert "disabled" in run("stop-time-lapse")
     assert website.call("GET", "time-lapse") == {"enabled": False, "intervalInMinutes": 90}
+    first_event, *_, last_event = run("list-events").splitlines()
+    assert first_event.endswith("powered on (source: somebody)")
+    assert last_event.endswith("time lapse stopped (source: command)")
 
     result = CliRunner().invoke(cli, ["set-wifi-hotspot", "--password", "short"])
     assert result.exit_code == 1

@@ -61,6 +61,36 @@ export interface LogLine {
   isProblem: boolean
 }
 
+export type EventKind =
+  | 'powered_on'
+  | 'powered_off'
+  | 'stopped_unexpectedly'
+  | 'picture_taken'
+  | 'picture_failed'
+  | 'time_lapse_started'
+  | 'time_lapse_changed'
+  | 'time_lapse_stopped'
+  | 'wifi_hotspot_changed'
+  | 'wifi_client_changed'
+  | 'settings_imported'
+  | 'video_made'
+  | 'system_upgraded'
+  | 'upgrade_cancelled'
+  | 'pisugar_failed'
+
+// Something which has happened. What its kind doesn't say is in the other fields, when it's known
+export interface MachineEvent {
+  id: number
+  happenedAt: string
+  kind: EventKind
+  source?: 'alarm' | 'somebody' | 'time_lapse' | 'button' | 'website' | 'command'
+  pictureId?: string
+  reason?: 'no_camera' | 'camera_failed' | 'disk_full'
+  intervalInMinutes?: number
+  enabled?: boolean
+  name?: string
+}
+
 const MESSAGES: Record<string, string> = {
   CameraFailed: "L'appareil photo ne répond pas.",
   DiskFull: 'La carte SD est pleine : aucune photo ne peut être prise.',
@@ -108,5 +138,7 @@ export const client = {
   setWifiClient: (wifiClient: NetworkChange) => call<Network>('PUT', 'wifi-client', wifiClient),
   // Without any service, the ones of all of them
   getLogs: (service?: ServiceName) => call<LogLine[]>('GET', service ? `logs?service=${service}` : 'logs'),
+  // From the latest to the oldest, and only the ones which are before the given one
+  listEvents: (before?: number) => call<MachineEvent[]>('GET', before ? `events?before=${before}` : 'events'),
   powerOff: () => call<object>('POST', 'power-off'),
 }

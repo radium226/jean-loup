@@ -64,6 +64,8 @@ main()
 
     # To be tried once, then confirmed by confirm-upgrade
     write_config "${other_slot}" --revision="$(( revision + 1 ))" --ustate=1
+    # For the timeline of the application: after the reboot, it compares it with the slot which is running
+    echo "${other_slot} $(( revision + 1 )) $( </proc/sys/kernel/random/boot_id )" >"/data/system/last-upgrade"
     sync
     log "The slot ${other_slot^^} is ready. "
 

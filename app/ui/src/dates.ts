@@ -16,9 +16,13 @@ export const formatPreciseTime = (date: string) => PRECISE_TIME.format(new Date(
 
 // Like "demain à 12:00", or "mardi 29 décembre à 12:00" when it's further
 export function formatDayAndTime(date: string): string {
+  return `${formatDay(date)} à ${formatTime(date)}`
+}
+
+// Like "aujourd'hui", or "mardi 29 décembre" when it's further
+export function formatDay(date: string): string {
   const days = countDays(new Date().toISOString(), date)
-  const day = Math.abs(days) <= 1 ? NEAR_DAY.format(days, 'day') : DAY.format(new Date(date))
-  return `${day} à ${formatTime(date)}`
+  return Math.abs(days) <= 1 ? NEAR_DAY.format(days, 'day') : DAY.format(new Date(date))
 }
 
 // Between two days of the calendar, whatever the time is

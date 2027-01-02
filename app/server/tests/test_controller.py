@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 import varlink
@@ -23,6 +24,7 @@ from radium226.jean_loup.app.controller.clients import (
     PiSugarStatus,
     ServiceFailedError,
     System,
+    Upgrade,
     WifiClient,
     WifiHotspot,
 )
@@ -40,14 +42,32 @@ SETTINGS = {
 
 
 class FakeSystem(System):
-    def __init__(self) -> None:
+    def __init__(self, slot: str = "a", last_upgrade: Upgrade | None = None) -> None:
         self.is_powered_off = False
+        self.boot_id = str(uuid4())
+        self.slot = slot
+        self.last_upgrade = last_upgrade
 
     def power_off(self) -> None:
         self.is_powered_off = True
 
     def is_booting(self) -> bool:
         return False
+
+    def is_running(self) -> bool:
+        return True
+
+    def is_stopping(self) -> bool:
+        return self.is_powered_off
+
+    def read_boot_id(self) -> str:
+        return self.boot_id
+
+    def read_slot(self) -> str:
+        return self.slot
+
+    def read_last_upgrade(self) -> Upgrade | None:
+        return self.last_upgrade
 
 
 class FakeClock(SystemClock):
@@ -77,11 +97,11 @@ class Machine:
         if alarm_at is not None:
             self.pisugar.write_alarm(alarm_at.time().replace(microsecond=0))
 
-    def boot(self) -> Controller:
+    def boot(self, system: FakeSystem | None = None) -> Controller:
         controller = Controller(
             self.folder_path,
             self.first_settings_file_path,
-            Services(Camera(), PiSugar(), WifiHotspot(), WifiClient(), FakeSystem(), FakeClock()),
+            Services(Camera(), PiSugar(), WifiHotspot(), WifiClient(), system or FakeSystem(), FakeClock()),
         )
         # Nothing runs in the background, so that the tests decide when
         run_in_background = patch.object(controller_module, "_run_in_background")

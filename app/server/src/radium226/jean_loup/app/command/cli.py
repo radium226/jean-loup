@@ -123,6 +123,15 @@ def set_wifi_client(name: str | None, password: str | None, *, enabled: bool) ->
 
 
 @cli.command()
+@option("--limit", type=IntRange(min=1), default=50, show_default=True, help="How many of them.")
+def list_events(limit: int) -> None:
+    """Show the last things which have happened, from the oldest to the latest."""
+    with _controller() as controller:
+        for event in reversed(controller.ListEvents(limit, None)["events"]):
+            echo(_describe_event(event))
+
+
+@cli.command()
 @confirmation_option(prompt="Without any PiSugar, nothing starts the machine again. Power off?")
 def power_off() -> None:
     """Power off the machine. The PiSugar starts it again for the next picture."""
@@ -135,6 +144,14 @@ def _describe_wifi_client(wifi_client: dict[str, Any], status: dict[str, Any]) -
         return "disabled"
     address = f", {status['address']}" if status.get("address") else ""
     return f"{wifi_client['name']} ({status['state'].replace('_', ' ')}{address})"
+
+
+def _describe_event(event: dict[str, Any]) -> str:
+    happened_at = parse_date(event.pop("happenedAt")).astimezone()
+    del event["id"]
+    kind = event.pop("kind").replace("_", " ")
+    details = ", ".join(f"{name}: {value}" for name, value in event.items() if value is not None)
+    return f"{happened_at:%Y-%m-%d %H:%M:%S}  {kind}{f' ({details})' if details else ''}"
 
 
 def _show_time_lapse(time_lapse: dict[str, Any]) -> None:

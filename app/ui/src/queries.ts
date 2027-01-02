@@ -1,6 +1,6 @@
 // What is read from the machine. The pages share it, and it's read again when they are shown
 
-import { QueryClient, queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/react-query'
 
 import { client, type ServiceName } from './client'
 
@@ -31,6 +31,17 @@ export const wifiHotspotDevicesQuery = queryOptions({
 
 export const logsQuery = (service?: ServiceName) =>
   queryOptions({ queryKey: ['logs', service], queryFn: () => client.getLogs(service), refetchInterval: 5_000 })
+
+// The same as in website/api.py
+const EVENTS_PER_PAGE = 200
+
+export const eventsQuery = infiniteQueryOptions({
+  queryKey: ['events'],
+  queryFn: ({ pageParam }) => client.listEvents(pageParam),
+  initialPageParam: undefined as number | undefined,
+  getNextPageParam: (lastEvents) => (lastEvents.length < EVENTS_PER_PAGE ? undefined : lastEvents.at(-1)?.id),
+  refetchInterval: 30_000,
+})
 
 // The forms start with these values, so they must never be old ones: nothing is kept once the page is closed
 export const timeLapseQuery = queryOptions({ queryKey: ['time-lapse'], queryFn: client.getTimeLapse, gcTime: 0 })

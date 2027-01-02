@@ -23,4 +23,7 @@ def main(data_folder: Path, first_settings_file: Path) -> None:
         services=Services(Camera(), PiSugar(), WifiHotspot(), WifiClient(), System(), SystemClock()),
     )
     controller.start()
-    serve(SERVICE_NAME, Path(__file__).parent, ControllerService(controller))
+    try:
+        serve(SERVICE_NAME, Path(__file__).parent, ControllerService(controller))
+    finally:
+        controller.stop()
