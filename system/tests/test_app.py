@@ -200,6 +200,8 @@ def test_wifi_client_and_hotspot(start_machine: StartMachine) -> None:
     wait_for_wifi_hotspot(machine, channel=11)
     address = machine.run("jean-loup status | sed -n 's/^Wi-Fi client:.*connected, \\(.*\\))$/\\1/p'").strip()
     assert "Jean-Loup" in machine.run(f"ip netns exec house curl --silent --max-time 20 http://{address}")
+    mdns_query = MDNS_QUERY.replace("ADDRESS", "'192.168.50.1'")
+    assert machine.run(f"ip netns exec house python - <<'EOF'{mdns_query}EOF").split()[-1] == address
     assert connect_phone(machine, "Balcony", "tomatoes")
     machine.run("ip netns exec phone dhcpcd --ipv4only --oneshot --waitip=4 --nohook resolv.conf wlan1", 90)
     assert "Jean-Loup" in machine.run(f"ip netns exec phone curl --silent --max-time 20 http://{HOTSPOT_ADDRESS}")

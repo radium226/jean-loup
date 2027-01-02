@@ -91,7 +91,23 @@ The *hotspot* creates a network, and the *client* joins one, like the one of a h
 * The settings page lists the devices which are connected to the hotspot, with their name when they give it. `jean-loup list-wifi-hotspot-devices` also does
 * In the interfaces, `enabled` is what is asked, and `state` is what really happens
 
-With the hotspot, the website is at `http://jean-loup.local`, or `http://10.42.0.1` for the phones which don't support it. It has no password of its own: whoever is on the same network can use it. So neither the website nor the controller ever gives the passwords of the networks, only whether there is one.
+The website is at `http://jean-loup.local`, through the hotspot and through the network of the house. The devices which don't support it (see [below](#jean-louplocal-is-not-found)) can use the address instead: `http://10.42.0.1` with the hotspot, or the one shown by `jean-loup status` and by the box. It has no password of its own: whoever is on the same network can use it. So neither the website nor the controller ever gives the passwords of the networks, only whether there is one.
+
+### `jean-loup.local` is not found
+
+Names in `.local` are not given by the box: the computer asks the whole network, with mDNS, and Jean-Loup replies by itself. Phones, macOS and Windows do it without any configuration. On Linux, it may be disabled. With `systemd-resolved`:
+
+```bash
+resolvectl mdns                       # Says "no" for the Wi-Fi card when it's disabled
+sudo resolvectl mdns <Wi-Fi card> yes # Until the computer is restarted or connected again
+```
+
+To keep it:
+
+* With `systemd-networkd`, add `MulticastDNS=yes` in the `[Network]` section of the `.network` file of the card
+* With NetworkManager, run `nmcli connection modify <name> connection.mdns yes`, then connect again
+
+`MulticastDNS=` also has to be `yes` in `resolved.conf`, which is the default. If the computer has a firewall, it has to accept UDP on the port 5353. A VPN or the "guest" network of a box may also separate the devices.
 
 ## Files
 
