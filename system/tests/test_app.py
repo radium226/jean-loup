@@ -81,9 +81,10 @@ def test_time_lapse_over_several_days(simulated_image: Path, start_machine: Star
     assert all(picture.endswith("time_lapse.jpg") for picture in pictures)
     expected = {"enabled": True, "intervalInMinutes": 25 * 60, "nextPictureAt": "2028-03-04T12:00:00Z"}
     assert call_api(machine, "GET", "time-lapse") == expected
-    assert describe_events(machine) == [
-        "powered on (source: somebody)",  # When its disk was created, at the time of this computer
-        "powered off",
+    events = describe_events(machine)
+    # Before, there are the ones of when its disk was created, and it was already powered off before the end of its boot
+    assert "stopped unexpectedly" not in events
+    assert events[-12:] == [
         "powered on (source: somebody)",
         "time lapse started (source: website, intervalInMinutes: 1500)",
         "powered off",
@@ -152,7 +153,9 @@ def test_website_and_pisugar(simulated_image: Path, start_machine: StartMachine)
     assert machine.run(f"{control} print(d.read(2), d.read(9))'") == f"{0b1101_1111} 10"
 
     # The application has been restarted, but not the machine
-    assert sum(line.startswith("powered") for line in describe_events(machine)[-3:]) == 0
+    kinds = [" ".join(line.split()[:2]) for line in describe_events(machine)]
+    assert kinds[-3:] == ["powered on", "picture taken", "picture taken"]
+    assert "stopped unexpectedly" not in kinds
     machine.cut_power()
     machine.start()
     machine.wait_for_login()

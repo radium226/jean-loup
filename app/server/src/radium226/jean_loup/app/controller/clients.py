@@ -2,6 +2,7 @@
 
 import os
 import re
+import subprocess
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -165,7 +166,13 @@ class System:
         return self._read_state() == "running"
 
     def is_stopping(self) -> bool:
-        return self._read_state() == "stopping"
+        if self._read_state() == "stopping":
+            return True
+        # When the boot isn't finished, its state is still "starting". But what stops everything is already waiting
+        command = ["systemctl", "show", "--value", "--property=Job", "shutdown.target"]
+        with _errors():
+            job = subprocess.run(command, check=False, capture_output=True, text=True, timeout=self.TIMEOUT).stdout
+        return job.strip() not in {"", "0"}
 
     def read_boot_id(self) -> str:
         return BOOT_ID_FILE_PATH.read_text().strip()
@@ -203,5 +210,5 @@ def _errors() -> Generator[None]:
         yield
     except varlink.VarlinkError as error:
         raise ServiceFailedError(error_name(error), error_reason(error)) from error
-    except (OSError, EOFError) as error:
+    except (OSError, EOFError, subprocess.TimeoutExpired) as error:
         raise ServiceFailedError("NotRunning", str(error) or type(error).__name__) from error

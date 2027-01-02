@@ -151,7 +151,8 @@ def test_broken_upgrade(
     break_slot(machine)
     machine.change_slot_state("a", in_progress=0)
     assert machine.slot_state("a") == {"in_progress": 0, "revision": 4, "ustate": INSTALLED}
-    # This boot has already found that the slot A was not running, as the image had to prevent it
+    # This boot first finds that the slot A is not running, as the image had to prevent it
+    machine.run("until jean-loup list-events | grep -q 'upgrade cancelled$'; do sleep 1; done", 180)
     machine.run("echo a 5 $( </proc/sys/kernel/random/boot_id ) >/data/system/last-upgrade")
     machine.console.sendline("systemctl reboot")
 
