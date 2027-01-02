@@ -63,9 +63,21 @@ When the machine starts, the controller compares the time with the alarm of the 
 * The machine only powers off by itself 10 seconds after the end of the boot, so that an upgrade is confirmed before
 * The power is cut by the PiSugar at the very end, once the disks are read-only: see [`cut-power.shutdown`](./server/systemd/cut-power.shutdown)
 
-The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps). What was done with the button before the controller started is ignored, as it may be what turned the machine on.
+The button of the PiSugar takes a picture (one tap), starts the time-lapse with the first picture after one interval (long tap), or stops it (two taps). The LEDs of the PiSugar [confirm it](#leds). What was done with the button before the controller started is ignored, as it may be what turned the machine on.
 
 The PiSugar also has a power button. Held for more than 2 seconds, it asks the controller to power off, like the website does, instead of cutting the power while the SD card is being written. This is the [soft shutdown](https://github.com/PiSugar/pisugar-doc/blob/HEAD/docs/product-wiki/battery/pisugar3/pisugar-3-i2c.md) of the PiSugar 3, which is enabled once the controller follows the buttons: before, it still cuts the power.
+
+### LEDs
+
+The LEDs of the PiSugar normally show its battery. After a press on a button, they show what has been done:
+
+| Button | LEDs |
+| --- | --- |
+| One tap | All of them blink once, then stay on for one second when the picture is saved |
+| Long tap | They turn on one by one |
+| Two taps | They turn off one by one |
+| Power button | The two in the middle blink while the machine powers off |
+| Any of them, when it has failed | All of them blink quickly, 5 times |
 
 ## Wi-Fi hotspot and Wi-Fi client
 

@@ -240,15 +240,28 @@ class Controller:
         try:
             match gesture:
                 case "single_tap":
+                    self._show_signal("seen")
                     self.take_picture(Intent.AD_HOC)
+                    self._show_signal("done")
                 case "double_tap":
                     self.set_time_lapse(enabled=False, interval=interval, first_picture_at=None)
+                    self._show_signal("stopped")
                 case "long_tap":
                     self.set_time_lapse(enabled=True, interval=interval, first_picture_at=now() + interval)
+                    self._show_signal("started")
                 case "power_off":
+                    self._show_signal("powering_off")
                     self.power_off()
         except ServiceFailedError, DiskFullError:
             logger.exception("The gesture has failed")
+            self._show_signal("failed")
+
+    def _show_signal(self, signal: str) -> None:
+        """Confirm on the LEDs what has been done with a button."""
+        try:
+            self.services.pisugar.show_signal(signal)
+        except ServiceFailedError as error:
+            logger.warning("The LEDs can't be used: %s", error)
 
     # What the website and the command ask for
 

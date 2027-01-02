@@ -7,17 +7,19 @@ from threading import Lock
 
 from radium226.jean_loup.app.common.dates import format_date, parse_date
 from radium226.jean_loup.app.common.varlink import ServiceError, is_disconnected
+from radium226.jean_loup.app.pisugar.leds import Leds, Signal
 from radium226.jean_loup.app.pisugar.pisugar3 import PiSugar3
 
 SERVICE_NAME = "PiSugar"
 
-BUTTON_PERIOD = 0.5  # In seconds. The PiSugar remembers the last gesture, but can't send it by itself
+BUTTON_PERIOD = 0.2  # In seconds. The PiSugar remembers the last gesture, but can't send it by itself
 
 
 class PiSugarService:
     def __init__(self, connect: Callable[[], AbstractContextManager[PiSugar3]]) -> None:
         self.connect = connect
         self.lock = Lock()
+        self.leds = Leds(self._write_leds)
 
     def GetStatus(self) -> dict[str, object]:
         with self._pisugar() as pisugar:
@@ -58,6 +60,14 @@ class PiSugarService:
             if gesture is not None:
                 yield {"button": {"gesture": gesture}, "_continues": True}
             clock.sleep(BUTTON_PERIOD)
+
+    def ShowSignal(self, signal: str) -> dict[str, object]:
+        self.leds.show(Signal(signal))
+        return {}
+
+    def _write_leds(self, leds: int) -> None:
+        with self._pisugar() as pisugar:
+            pisugar.write_leds(leds)
 
     @contextmanager
     def _pisugar(self) -> Generator[PiSugar3]:

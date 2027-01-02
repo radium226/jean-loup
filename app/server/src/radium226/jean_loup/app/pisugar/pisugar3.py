@@ -28,12 +28,14 @@ class Register(IntEnum):
     ALARM_HOUR = 0x45
     ALARM_MINUTE = 0x46
     ALARM_SECOND = 0x47
+    LEDS = 0xE0
 
 
 OUTPUT_ENABLED = 0b0010_0000  # In CONTROL: the power of the machine
 POWER_OFF_REQUESTS_ENABLED = 0b0001_0000  # In POWER_BUTTON: it asks, instead of cutting the power
 POWER_OFF_REQUESTED = 0b0000_1000
 TAP_MASK = 0b0000_0011
+LEDS_MASK = 0b0000_1111
 ALARM_ENABLED = 0b1000_0000
 EVERY_DAY = 0b0111_1111  # The 7 days. The legacy application only had 6 of them
 WRITE_ALLOWED = 0x29
@@ -154,6 +156,10 @@ class PiSugar3:
             with self._write_allowed():
                 self._change_bits(Register.TAP, TAP_MASK, 0)
         return gesture
+
+    def write_leds(self, leds: int) -> None:
+        with self._write_allowed():
+            self._change_bits(Register.LEDS, LEDS_MASK, leds)
 
     def cut_power(self, delay_in_seconds: int) -> None:
         with self._write_allowed():

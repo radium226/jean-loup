@@ -17,7 +17,14 @@ from test_pisugar import press_button, press_power_button
 from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.common.varlink import connect, error_name
 from radium226.jean_loup.app.controller import controller as controller_module
-from radium226.jean_loup.app.controller.clients import Camera, PiSugar, System, WifiClient, WifiHotspot
+from radium226.jean_loup.app.controller.clients import (
+    Camera,
+    PiSugar,
+    ServiceFailedError,
+    System,
+    WifiClient,
+    WifiHotspot,
+)
 from radium226.jean_loup.app.controller.controller import Controller, Services
 from radium226.jean_loup.app.controller.pictures import Intent
 from radium226.jean_loup.app.controller.settings import NetworkSettings
@@ -220,12 +227,44 @@ def test_the_button(machine: Machine) -> None:
 def test_the_power_button(machine: Machine) -> None:
     controller = machine.boot()
     controller.handle_gesture("long_tap")
-    machine.pisugar.disable_alarm()
+    # Not directly: the service is using the LEDs at the same time
+    controller.services.pisugar.set_alarm(None)
     controller.is_alarm_saved = False
     controller.handle_gesture("power_off")
     assert is_powered_off(controller)
     # The next picture will still be taken
     assert machine.pisugar.read_alarm() is not None
+
+
+@pytest.mark.parametrize(
+    ("gesture", "signals"),
+    [
+        ("single_tap", ["seen", "done"]),
+        ("double_tap", ["stopped"]),
+        ("long_tap", ["started"]),
+        ("power_off", ["powering_off"]),
+    ],
+)
+def test_the_leds_confirm_each_gesture(machine: Machine, gesture: str, signals: list[str]) -> None:
+    controller = machine.boot()
+    with patch.object(PiSugar, "show_signal") as show_signal:
+        controller.handle_gesture(gesture)
+    assert [call.args[0] for call in show_signal.call_args_list] == signals
+
+
+def test_the_leds_show_that_a_picture_has_failed(machine: Machine) -> None:
+    controller = machine.boot()
+    (machine.state_folder_path / "broken").touch()
+    with patch.object(PiSugar, "show_signal") as show_signal:
+        controller.handle_gesture("single_tap")
+    assert [call.args[0] for call in show_signal.call_args_list] == ["seen", "failed"]
+
+
+def test_the_gestures_work_without_the_leds(machine: Machine) -> None:
+    controller = machine.boot()
+    with patch.object(PiSugar, "show_signal", side_effect=ServiceFailedError("NotResponding", "broken")):
+        controller.handle_gesture("single_tap")
+    assert len(controller.pictures.list_all()) == 1
 
 
 def test_the_first_settings_are_only_imported_once(machine: Machine) -> None:

@@ -20,4 +20,7 @@ method ForgetGestures() -> ()
 # instead of cutting the power
 method WatchButton() -> (button: Button)
 
+# Show on the LEDs what has been done with a button. It doesn't wait for the end
+method ShowSignal(signal: (seen, done, started, stopped, powering_off, failed)) -> ()
+
 error NotResponding(reason: string)
