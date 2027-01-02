@@ -35,6 +35,10 @@ type Event(
     time_lapse_stopped,
     wifi_hotspot_changed,
     wifi_client_changed,
+    device_connected,
+    device_disconnected,
+    ssh_connected,
+    ssh_disconnected,
     settings_imported,
     video_made,
     system_upgraded,
@@ -46,7 +50,8 @@ type Event(
   reason: ?(no_camera, camera_failed, disk_full),
   intervalInMinutes: ?int,
   enabled: ?bool,
-  name: ?string
+  name: ?string,
+  address: ?string
 )
 
 method TakePicture() -> (picture: Picture)
@@ -85,6 +90,9 @@ method GetStatus() -> (now: string, batteryPercentage: ?int, freeSpaceInBytes: i
 method GetCameraStatus() -> (isConnected: bool)
 
 method PowerOff() -> ()
+
+# The system calls it when somebody logs in or out with SSH, only to keep it in the events
+method NotifySshSession(user: string, address: string, isConnected: bool) -> ()
 
 # From the latest to the oldest. To read more of them, give the id of the last one in "before"
 method ListEvents(limit: int, before: ?int) -> (events: []Event)

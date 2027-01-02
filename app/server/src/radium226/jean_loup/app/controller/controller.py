@@ -34,6 +34,7 @@ from radium226.jean_loup.app.controller.schedule import (
 from radium226.jean_loup.app.controller.settings import NetworkSettings, Settings, SettingsStore
 from radium226.jean_loup.app.controller.system_clock import SystemClock
 from radium226.jean_loup.app.controller.video import Videos
+from radium226.jean_loup.app.controller.visitors import Visitors
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,8 @@ PISUGAR_RETRY_DELAY = 1
 
 # When the machine saves that it's on. Not more often, to spare the SD card
 LAST_RUN_PERIOD = timedelta(minutes=5)
+
+DEVICES_PERIOD = 10  # In seconds, to look for the ones which join or leave the hotspot
 
 BUTTON_RETRY_DELAY = 30  # In seconds, when the PiSugar doesn't respond
 
@@ -90,6 +93,7 @@ class Controller:
         self.services = services
         self.pictures = Pictures(folder_path)
         self.videos = Videos(folder_path)
+        self.visitors = Visitors()
         self.store = SettingsStore(folder_path)
         self.events = Events(folder_path)
         self.settings = Settings()
@@ -126,6 +130,7 @@ class Controller:
         else:
             logger.info("Somebody has started the machine: it stays on")
             self.networks.change(self.settings.wifi_hotspot, self.settings.wifi_client)
+            _run_in_background(self._follow_devices)
         _run_in_background(self._follow_schedule)
         _run_in_background(self._follow_button)
 
@@ -348,6 +353,25 @@ class Controller:
                 self._follow_pisugar(is_failing=False)
         return self.is_alarm_saved
 
+    def _follow_devices(self) -> None:
+        while True:
+            try:
+                self.look_for_devices()
+            except ServiceFailedError as error:
+                logger.debug("The devices are unknown: %s", error)
+            except Exception:
+                logger.exception("The devices can't be followed")
+            time.sleep(DEVICES_PERIOD)
+
+    def look_for_devices(self) -> None:
+        for move in self.visitors.update(self.list_wifi_hotspot_devices(), now()):
+            self.events.add(
+                EventKind.DEVICE_CONNECTED if move.is_connected else EventKind.DEVICE_DISCONNECTED,
+                move.happened_at,
+                name=move.device.name or move.device.mac_address,
+                address=move.device.address,
+            )
+
     def _follow_button(self) -> None:
         # The PiSugar remembers the gesture which has turned the machine on. But once the button is followed, a gesture
         # made while the PiSugar doesn't respond still counts
@@ -458,6 +482,10 @@ class Controller:
     def list_wifi_hotspot_devices(self) -> list[Device]:
         # Its service is only started when it's needed
         return self.services.wifi_hotspot.list_devices() if self.settings.wifi_hotspot.enabled else []
+
+    def handle_ssh_session(self, *, user: str, address: str, is_connected: bool) -> None:
+        kind = EventKind.SSH_CONNECTED if is_connected else EventKind.SSH_DISCONNECTED
+        self.events.add(kind, name=user, address=address)
 
     def set_wifi_client(
         self, *, enabled: bool, name: str, password: str | None, source: Source | None = None

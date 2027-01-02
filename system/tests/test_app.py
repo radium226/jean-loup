@@ -190,6 +190,9 @@ def test_wifi_hotspot(start_machine: StartMachine) -> None:
     assert machine.run("ip netns exec phone ip route show default") == ""
     assert machine.run("jean-loup list-wifi-hotspot-devices").endswith(f"{phone_address} Pixel-9")
 
+    device_event = f"device connected (name: Pixel-9, address: {phone_address})"
+    machine.run(f"until jean-loup list-events | grep -qF '{device_event}'; do sleep 1; done")
+
     # http://jean-loup.local. Another machine with the same name must not change it, even if it's on the real network
     assert machine.run("journalctl -b -u systemd-resolved --output=cat | grep -i conflict || true") == ""
     mdns_query = MDNS_QUERY.replace("ADDRESS", repr(phone_address))

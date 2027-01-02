@@ -72,6 +72,10 @@ export type EventKind =
   | 'time_lapse_stopped'
   | 'wifi_hotspot_changed'
   | 'wifi_client_changed'
+  | 'device_connected'
+  | 'device_disconnected'
+  | 'ssh_connected'
+  | 'ssh_disconnected'
   | 'settings_imported'
   | 'video_made'
   | 'system_upgraded'
@@ -89,6 +93,7 @@ export interface MachineEvent {
   intervalInMinutes?: number
   enabled?: boolean
   name?: string
+  address?: string
 }
 
 const MESSAGES: Record<string, string> = {

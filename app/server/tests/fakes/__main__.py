@@ -74,6 +74,10 @@ def _create_pictures(folder_path: Path) -> None:
     yesterday = today - timedelta(hours=20)
     events.add(EventKind.POWERED_ON, yesterday, source=Source.SOMEBODY)
     events.add(EventKind.TIME_LAPSE_CHANGED, yesterday, source=Source.BUTTON, intervalInMinutes=24 * 60)
+    for minutes, kind in enumerate([EventKind.SSH_CONNECTED, EventKind.SSH_DISCONNECTED] * 2):
+        events.add(kind, yesterday + timedelta(minutes=minutes), name="root", address="192.168.1.20")
+    events.add(EventKind.DEVICE_CONNECTED, yesterday + timedelta(minutes=9), name="Pixel-9", address="10.42.0.101")
+    events.add(EventKind.DEVICE_DISCONNECTED, yesterday + timedelta(minutes=30), name="Pixel-9", address="10.42.0.101")
     events.add(EventKind.STOPPED_UNEXPECTEDLY, yesterday + timedelta(hours=1))
     events.add(EventKind.POWERED_ON, yesterday + timedelta(hours=2), source=Source.ALARM)
     events.add(EventKind.PICTURE_FAILED, yesterday + timedelta(hours=2), source=Source.TIME_LAPSE, reason="no_camera")

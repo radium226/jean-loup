@@ -2,7 +2,8 @@
 
 import type { EventKind, MachineEvent } from './client'
 
-// When the alarm has started the machine only for the time-lapse, the whole visit is only one line
+// When the alarm has started the machine only for the time-lapse, the whole visit is only one line. It's the same for the
+// SSH connections which follow each other, because a script can make many of them
 export interface Visit {
   // The most useful one, which gives its title to the line
   main: MachineEvent
@@ -51,6 +52,14 @@ export function describeEvent(event: MachineEvent): string {
       return event.enabled ? `Point d'accès Wi-Fi activé : ${event.name}` : "Point d'accès Wi-Fi désactivé"
     case 'wifi_client_changed':
       return event.enabled ? `Connexion Wi-Fi activée : ${event.name}` : 'Connexion Wi-Fi désactivée'
+    case 'device_connected':
+      return `Appareil connecté au point d'accès : ${event.name}`
+    case 'device_disconnected':
+      return `Appareil déconnecté du point d'accès : ${event.name}`
+    case 'ssh_connected':
+      return `Connexion SSH : ${event.name}`
+    case 'ssh_disconnected':
+      return `Déconnexion SSH : ${event.name}`
     case 'settings_imported':
       return 'Réglages lus sur la carte SD'
     case 'video_made':
@@ -64,7 +73,10 @@ export function describeEvent(event: MachineEvent): string {
   }
 }
 
-export function describeSource({ kind, source }: MachineEvent): string | undefined {
+export function describeSource({ kind, source, address }: MachineEvent): string | undefined {
+  if (kind.startsWith('ssh_') && address) {
+    return `depuis ${address}`
+  }
   // It powers off by itself once there is nothing left to do
   return kind === 'powered_off' && source === 'time_lapse' ? 'tout seul' : source && SOURCES[source]
 }
@@ -73,7 +85,8 @@ export function groupByVisit(events: MachineEvent[]): Visit[] {
   const visits: Visit[] = []
   let index = 0
   for (let event = events[index]; event; event = events[index]) {
-    const visit = findVisitOfAlarm(events, index) ?? { main: event, events: [event] }
+    const visit = findVisitOfAlarm(events, index) ??
+      findSshConnections(events, index) ?? { main: event, events: [event] }
     visits.push(visit)
     index += visit.events.length
   }
@@ -91,6 +104,14 @@ function findVisitOfAlarm(events: MachineEvent[], start: number): Visit | undefi
   const isUsual = others.every(({ kind, source }) => kind.startsWith('picture_') && source === 'time_lapse')
   const poweredOn = visit.at(-1)
   return poweredOn?.source === 'alarm' && isUsual ? { main: others[0] ?? poweredOn, events: visit } : undefined
+}
+
+function findSshConnections(events: MachineEvent[], start: number): Visit | undefined {
+  const isSame = (event: MachineEvent) => event.kind.startsWith('ssh_') && event.address === events[start]?.address
+  const end = events.findIndex((event, index) => index >= start && !isSame(event))
+  const connections = events.slice(start, end === -1 ? undefined : end)
+  const main = connections.find(({ kind }) => kind === 'ssh_connected')
+  return main && connections.length > 1 ? { main, events: connections } : undefined
 }
 
 function describeInterval(minutes = 0): string {

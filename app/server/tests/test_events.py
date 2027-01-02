@@ -14,9 +14,10 @@ from radium226.jean_loup.app.common.dates import format_date
 from radium226.jean_loup.app.controller import controller as controller_module
 from radium226.jean_loup.app.controller import events as events_module
 from radium226.jean_loup.app.controller import service
-from radium226.jean_loup.app.controller.clients import ServiceFailedError, Upgrade
+from radium226.jean_loup.app.controller.clients import Device, ServiceFailedError, Upgrade
 from radium226.jean_loup.app.controller.controller import Controller
 from radium226.jean_loup.app.controller.events import EventKind, Events, Source
+from radium226.jean_loup.app.controller.visitors import Visitors
 
 INTERVAL = timedelta(hours=24)
 
@@ -206,3 +207,39 @@ def test_the_website_is_known_by_its_user(monkeypatch: pytest.MonkeyPatch) -> No
         assert service.find_source(server) is Source.COMMAND
         monkeypatch.setattr(service, "WEBSITE_USER_NAME", pwd.getpwuid(os.getuid()).pw_name)
         assert service.find_source(server) is Source.WEBSITE
+
+
+def test_the_devices_of_the_hotspot() -> None:
+    visitors = Visitors()
+    start = datetime(2027, 1, 2, 12, tzinfo=UTC)
+    phone = Device("02:00:00:00:01:00", "10.42.0.101", "Pixel-9")
+    unnamed = Device("02:00:00:00:02:00", "10.42.0.102", None)
+
+    def look(seconds: int, *devices: Device) -> list[tuple[str | None, bool, int]]:
+        moves = visitors.update(devices, start + timedelta(seconds=seconds))
+        return [(move.device.name, move.is_connected, (move.happened_at - start).seconds) for move in moves]
+
+    # It's announced once its name is known, but with the date of its arrival
+    assert look(0, Device(phone.mac_address, None, None), unnamed) == []
+    assert look(10, phone, unnamed) == [("Pixel-9", True, 0)]
+    assert look(20, phone, unnamed) == []
+    assert look(30, phone, unnamed) == [(None, True, 0)]
+    # It only sleeps, then it really leaves
+    assert look(40, unnamed) == []
+    assert look(80, phone, unnamed) == []
+    assert look(130, unnamed) == []
+    assert look(140, unnamed) == [("Pixel-9", False, 80)]
+    assert look(150, unnamed, phone) == [("Pixel-9", True, 150)]
+
+
+def test_the_visitors_are_in_the_events(machine: Machine) -> None:
+    controller = machine.boot()
+    controller.set_wifi_hotspot(enabled=True, name="Balcony", password="tomatoes")  # noqa: S106
+    controller.networks.apply()
+    controller.look_for_devices()
+    controller.handle_ssh_session(user="root", address="192.168.1.20", is_connected=True)
+    controller.handle_ssh_session(user="root", address="192.168.1.20", is_connected=False)
+    *_, device, connection, disconnection = reversed(controller.events.list_latest(10))
+    assert (device.kind, device.details) == (EventKind.DEVICE_CONNECTED, {"name": "Pixel-9", "address": "10.42.0.101"})
+    assert (connection.kind, disconnection.kind) == (EventKind.SSH_CONNECTED, EventKind.SSH_DISCONNECTED)
+    assert connection.details == {"name": "root", "address": "192.168.1.20"}

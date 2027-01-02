@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# PAM runs it when somebody logs in or out with SSH, so that the application shows it in its history. It never prevents
+# anybody from logging in: see "optional" in /etc/pam.d/sshd
+
+declare is_connected
+case "${PAM_TYPE}" in
+    "open_session" ) is_connected="true" ;;
+    "close_session" ) is_connected="false" ;;
+    * ) exit 0 ;;
+esac
+
+# In this order, and not in the background: otherwise, a short session could end before its start
+timeout 3 varlinkctl call "/run/jean-loup/radium226.JeanLoup.Controller" \
+    "radium226.JeanLoup.Controller.NotifySshSession" \
+    "{\"user\": \"${PAM_USER}\", \"address\": \"${PAM_RHOST}\", \"isConnected\": ${is_connected}}" &>"/dev/null" || true

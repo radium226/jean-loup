@@ -32,6 +32,10 @@ class EventKind(StrEnum):
     TIME_LAPSE_STOPPED = "time_lapse_stopped"
     WIFI_HOTSPOT_CHANGED = "wifi_hotspot_changed"
     WIFI_CLIENT_CHANGED = "wifi_client_changed"
+    DEVICE_CONNECTED = "device_connected"  # To the hotspot
+    DEVICE_DISCONNECTED = "device_disconnected"
+    SSH_CONNECTED = "ssh_connected"
+    SSH_DISCONNECTED = "ssh_disconnected"
     SETTINGS_IMPORTED = "settings_imported"
     VIDEO_MADE = "video_made"
     SYSTEM_UPGRADED = "system_upgraded"

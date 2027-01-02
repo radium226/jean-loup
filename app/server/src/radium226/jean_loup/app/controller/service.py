@@ -25,7 +25,7 @@ SERVICE_NAME = "Controller"
 WEBSITE_USER_NAME = "jean-loup-website"  # Only the website has its own user
 
 # The ones of the interface. The others are only for the controller
-EVENT_DETAIL_NAMES = {"source", "pictureId", "reason", "intervalInMinutes", "enabled", "name"}
+EVENT_DETAIL_NAMES = {"source", "pictureId", "reason", "intervalInMinutes", "enabled", "name", "address"}
 
 type Reply = dict[str, object]
 
@@ -120,6 +120,10 @@ class ControllerService:
     def PowerOff(self, _request: socket.socket) -> Reply:
         with _errors_of_interface("PowerOffFailed"):
             self.controller.power_off(find_source(_request))
+        return {}
+
+    def NotifySshSession(self, user: str, address: str, isConnected: bool) -> Reply:  # noqa: FBT001
+        self.controller.handle_ssh_session(user=user, address=address, is_connected=isConnected)
         return {}
 
     def ListEvents(self, limit: int, before: int | None) -> Reply:
