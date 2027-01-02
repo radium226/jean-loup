@@ -6,6 +6,7 @@ Linux only looks for it when it starts. When the sensor didn't answer, its drive
 import logging
 import time
 from pathlib import Path
+from threading import Lock
 
 logger = logging.getLogger(__name__)
 
@@ -21,14 +22,21 @@ class Sensor:
         self.devices_folder_path = bus_folder_path / "devices"
         self.bind_file_path = bus_folder_path / "drivers" / NAME / "bind"
         self.next_try_at = 0.0
+        # While the driver tries, Linux already shows it, even if the sensor doesn't answer in the end
+        self.lock = Lock()
 
     @property
     def is_connected(self) -> bool:
         """Linux only gives a driver to the sensor when it has answered."""
-        return any(_has_driver(device_folder_path) for device_folder_path in self._find_devices())
+        with self.lock:
+            return any(_has_driver(device_folder_path) for device_folder_path in self._find_devices())
 
     def connect(self) -> bool:
         """Try again when the sensor didn't answer, and return whether it has just done it."""
+        with self.lock:
+            return self._connect()
+
+    def _connect(self) -> bool:
         device_name = next((path.name for path in self._find_devices() if not _has_driver(path)), None)
         if device_name is None or time.monotonic() < self.next_try_at:
             return False

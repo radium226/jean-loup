@@ -1,9 +1,12 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
 from radium226.jean_loup.app.camera import sensor
 from radium226.jean_loup.app.camera.sensor import NAME, Sensor
+from radium226.jean_loup.app.camera.service import CameraService
 
 DEVICE_NAME = "10-0010"
 
@@ -49,3 +52,26 @@ def test_it_does_not_try_all_the_time(bus_folder_path: Path, monkeypatch: pytest
     now = sensor.time.monotonic()
     monkeypatch.setattr(sensor.time, "monotonic", lambda: now + sensor.RETRY_DELAY)
     assert camera_sensor.connect()
+
+
+def test_a_sensor_which_does_not_answer_is_never_connected(
+    bus_folder_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class BindFile:
+        """Like Linux, which shows the driver while it asks the sensor, and removes it when there is no answer."""
+
+        def write_text(self, device_name: str) -> None:
+            driver_path = bus_folder_path / "devices" / device_name / "driver"
+            driver_path.mkdir()
+            time.sleep(0.05)
+            driver_path.rmdir()
+            raise OSError
+
+    monkeypatch.setattr(sensor, "RETRY_DELAY", 0)
+    service = CameraService(tmp_path)
+    service.sensor = Sensor(bus_folder_path)
+    monkeypatch.setattr(service.sensor, "bind_file_path", BindFile())
+    # The status doesn't wait for the end of a picture
+    with service.lock, ThreadPoolExecutor(5) as executor:
+        statuses = list(executor.map(lambda _: service.GetStatus(), range(20)))
+    assert statuses == [{"isConnected": False}] * 20
